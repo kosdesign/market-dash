@@ -238,13 +238,14 @@ function shop(r,p) {
   const items=load(p)
   items.forEach(slot=>slot.state='paid')
   const complete=p.order.every(s=>s.state==='paid')
-  const gain=items.length*10+(complete?20:0)
+  const bonus=complete?20:0
+  const gain=items.length*10+bonus
   p.score+=gain
   p.items+=items.length
   p.parked=0
   if(complete)p.order=slots(++p.orders)
   if(p.bot){p.bot.target=null;p.bot.wait=18}
-  r.events.push({kind:'pay',p,gain,complete})
+  r.events.push({kind:'pay',p,gain,complete,items,bonus})
 }
 
 export function tick(r,input=stop) {

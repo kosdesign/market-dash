@@ -16,6 +16,7 @@ const hall = await sharp(local(out + 'Hall.png')).webp({ quality: 94 }).toBuffer
 const font = readFileSync(local('../../node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2'))
 const fontLicense = readFileSync(local('../../node_modules/@fontsource-variable/outfit/LICENSE'),'utf8')
 const page = readFileSync(local('market.html'),'utf8').replace('HALL_IMAGE', hall.toString('base64'))
+  .replace('/* HUD_STYLES */',readFileSync(local('hud/style.css'),'utf8'))
   .replace('OUTFIT_FONT', font.toString('base64'))
 const license = readFileSync(local('../../node_modules/three/LICENSE'),'utf8')
 const models = [asset(out + 'Market.glb'), asset('../mochi-mint/animated/Mochi.glb'),

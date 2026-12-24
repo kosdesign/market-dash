@@ -1,3 +1,4 @@
+import { raceHud } from './hud/view.js'
 import { setupAudio } from './sound/controls.js'
 import * as T from 'three'
 import { setupLab } from './impact/lab.js'
@@ -11,7 +12,7 @@ import { powerView } from './powers/view.js'
 import { marketMotion } from './motion.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { GOODS } from '../../shared/game.ts'
-import { createRace, tick, ranking, HZ, PARK, SECONDS, COOLDOWN, load as cargo, needs } from './race.js'
+import { createRace, tick, ranking, HZ, PARK, SECONDS, needs } from './race.js'
 
 const $ = s => document.querySelector(s)
 const view = $('#world'), dash = $('#dash')
@@ -84,6 +85,14 @@ async function openShop() {
     tagPoint.set(x,y,z).project(camera)
     el.style.left=(tagPoint.x+1)*50+'%'
     el.style.top=Math.max(13.65,(1-tagPoint.y)*50)+'%'
+  }
+  function screenPoint(p,height){
+    tagPoint.set(p.x,height,p.z).project(camera)
+    const map=view.getBoundingClientRect(),area=$('#hud').getBoundingClientRect()
+    return {
+      x:100*(map.x-area.x+map.width*(1+tagPoint.x)/2)/area.width,
+      y:100*(map.y-area.y+map.height*(1-tagPoint.y)/2)/area.height
+    }
   }
   function ring(parent,r,w,color,y) {
     const mesh=new T.Mesh(new T.RingGeometry(r-w,r,56),new T.MeshBasicMaterial({color}))
@@ -159,7 +168,7 @@ async function openShop() {
     label.className='name'
     label.style.setProperty('--color',color)
     const title=document.createElement('span'),bar=document.createElement('i')
-    label.append(title,bar)
+    label.append(title,bar,$('#crownIcon').content.cloneNode(true))
     view.append(label)
     const seat=document.createElement('button')
     seat.className='seat'
@@ -187,7 +196,7 @@ async function openShop() {
       const mood=portraits[pose]?pose:'Idle'
       if(mood!==lastFace){
         face.firstChild.src=portraits[mood]
-        if(mood!=='Idle')face.firstChild.animate([{scale:.8},{scale:1.22},{scale:1}],{duration:290})
+        if(mood!=='Idle' && driving && mode==='playing')hud.emote(face.firstChild)
         lastFace=mood
       }
       anchor.position.set(p.x,.304,p.z)
@@ -209,6 +218,7 @@ async function openShop() {
   ]
   const audio=setupAudio(soundFiles,cast)
   const powers=powerView({glb:powerGLB,impactGLB,film,templates,scene,cast,view,icon,shadow,project,show,studio})
+  const hud=raceHud({cast,icons,powers,film,screenPoint})
   const room=showRoom(studio,cast,shadow)
   const fx=effects(scene)
   $('#reactionsBtn img').src=cast[3].portraits.Full
@@ -217,11 +227,11 @@ async function openShop() {
     {x:9.35,z:14.37,yaw:.56},{x:18.75,z:8.96,yaw:-.79},
     {x:19.64,z:14.21,yaw:-.62},{x:8.55,z:8.86,yaw:.56}
   ]
-  const cues=$('#cue'),dialog=$('#dialog'),timer=$('#timer'),tip=$('#tip')
+  const cues=$('#cue'),dialog=$('#dialog'),tip=$('#tip')
   const toast=$('#toast'),stick=$('#stick'),screen=renderer.domElement
   const keys=new Set()
   let champions=[], race, mode, selected=0, seconds=SECONDS, countdown=0, accumulator=0
-  let pausedFrom,drag,dx=0,dz=0,wantDash=false,noticeEnd=0,lastList=''
+  let pausedFrom,drag,dx=0,dz=0,wantDash=false,noticeEnd=0
   let last=performance.now()
   const spills=new Map(),slots=new Map()
   function show(text,sec=1.35) {
@@ -276,6 +286,7 @@ async function openShop() {
   function events(){
     audio.events(race)
     for(const e of race.events){
+      if(mode==='playing')hud.event(e,race.players[selected])
       powers.event(e,race.players[selected])
       fx.event(e)
       if(e.p)cast[e.p.id].feel.event(e,race.tick)
@@ -311,7 +322,6 @@ async function openShop() {
       }
       if(e.kind==='pay'){
         motion.pay(p.lane)
-        cast[p.id].face.animate([{scale:1},{scale:1.24},{scale:1}],{duration:460})
         if(p.id===selected)show('+'+e.gain+' คะแนน'+(e.complete?'  •  ครบใบ! รับใบใหม่':'  •  ส่งของแล้ว'))
       }
     }
@@ -341,7 +351,7 @@ async function openShop() {
     race=createRace(stock,pads,selected,seconds)
     accumulator=noticeEnd=0
     last=performance.now()
-    lastList=''
+    hud.clear()
     $('#pause').disabled=false
     film.reset()
     motion.reset()
@@ -377,6 +387,7 @@ async function openShop() {
   function pause(){
     if(mode==='paused'){
       audio.pause(false)
+      hud.pause(false)
       mode=pausedFrom
       last=performance.now()
       dialog.hidden=true
@@ -387,6 +398,7 @@ async function openShop() {
     release()
     pausedFrom=mode
     audio.pause(true)
+    hud.pause(true)
     mode='paused'
     $('#cameraMotion').hidden=false
     $('#help').hidden=false
@@ -410,6 +422,7 @@ async function openShop() {
     release()
     mode='finished'
     audio.results()
+    hud.stop()
     fx.clear()
     powers.clear()
     film.reset()
@@ -577,40 +590,6 @@ async function openShop() {
   }
   screen.onlostpointercapture=()=>{drag=null;dx=dz=0;stick.hidden=true}
   const pressed=(a,b)=>Number(keys.has(a)||keys.has(b))
-  function hud(p) {
-    const list=p.orders+' '+p.order.map(s=>s.type+s.state).join()
-    if(lastList!==list){
-      lastList=list
-      $('#order').innerHTML='<div id="list">ใบที่ '+(p.orders+1)+'<small>ครบใบ +20</small></div>'+
-        p.order.map(s=>'<div class="cart '+(s.state==='cart'?'carted':s.state)+'"><img src="'+icons[s.type]+
-          '" alt="'+GOODS[s.type][0]+' '+s.state+'"></div>').join('')
-    }
-    const sec=Math.ceil((race.duration-race.tick)/HZ)
-    timer.textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')
-    timer.style.setProperty('--left',(1-race.tick/race.duration)*100+'%')
-    timer.classList.toggle('low',sec<=30)
-    for(const {p,rank} of ranking(race)){
-      const f=cast[p.id].face
-      f.classList.toggle('me',p.id===selected)
-      f.style.order=rank-5
-      f.lastChild.textContent=p.score
-    }
-    const held=cargo(p).length
-    tip.textContent=p.parked?'กำลังส่งของ  '+Math.floor(100*p.parked/PARK)+'%':
-      p.lane>=0 && held?'ปล่อยปุ่มเพื่อส่งของ':!p.order.some(s=>s.state==='need')?'ครบแล้ว! จอดที่ PAY 1 วินาที':
-      held?'ในรถ '+held+' ชิ้น  ·  เก็บต่อหรือจอดส่งที่ PAY':'เก็บของตามใบสั่ง  ·  จอดส่งที่ PAY'
-    toast.hidden=race.tick>=noticeEnd
-    dash.disabled=!!(p.cooldown || p.frozen || p.stun || p.slow) || p.lane>=0 || mode!=='playing'
-    dash.style.setProperty('--charge',p.cooldown?(1-p.cooldown/COOLDOWN)*100+'%':'0%')
-    dash.firstChild.textContent=p.frozen?'แช่แข็ง':p.stun?'มึน':p.slow?'ช้าลง':p.lane>=0?'เขต PAY':p.cooldown?(p.cooldown/HZ).toFixed(1)+' s':'» Dash'
-    cues.hidden=countdown===0 && race.tick>36
-    const cue=countdown?String(Math.ceil(countdown/HZ)):'GO!'
-    if(cues.textContent!==cue){
-      cues.textContent=cue
-      cues.animate([{scale:1.24,opacity:.5},{scale:.94},{scale:1,opacity:1}],{duration:280})
-    }
-  }
-
   function advance(dt) {
     accumulator+=dt*HZ
     while(accumulator>=1 && !race.finished){
@@ -637,13 +616,13 @@ async function openShop() {
     if(race.finished){
       release()
       mode='ending'
-      hud(race.players[selected])
+      hud.update(race,mode,countdown,noticeEnd)
       syncSpills()
       $('#pause').disabled=true
       powers.clear()
       fx.clear()
       toast.hidden=cues.hidden=true
-      tip.textContent='หมดเวลา!'
+      tip.lastChild.textContent='หมดเวลา!'
       dash.disabled=true
       endTime=0
       const high=Math.max(...race.players.map(p=>p.score))
@@ -721,7 +700,7 @@ async function openShop() {
       if(!menu)audio.motion(race)
       powers.step(race,dt,menu)
       motion.step(dt,behind,local.lane,local.parked/PARK)
-      if(!menu && mode!=='lab')hud(local)
+      if(!menu && mode!=='lab')hud.update(race,mode,countdown,noticeEnd)
       renderer.render(scene,camera)
     }
     requestAnimationFrame(frame)

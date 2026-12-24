@@ -134,10 +134,8 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio,i
     for(const [o,m] of models)remove(o,m)
     for(const e of effects)scene.remove(e.mesh)
     impact.clear()
-    status=''
     effects.length=0
     for(const actor of actors)for(const o of Object.values(actor))o.visible=false
-    $('#buffs').replaceChildren()
   }
   function wave(p,radius,mat,life){
     const mesh=ground(scene,halo,mat,.08,.36)
@@ -166,19 +164,6 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio,i
       wave(p,1.95,sky,.49)
       if(me)show(e.power===K.Ice?'โล่กันน้ำแข็ง • ช้าลงชั่วคราว':'โล่ป้องกันได้!',1.43)
     }else if(kind==='bombHit' && me)show(e.count?'ระเบิด! เก็บของคืนได้ '+e.count+' ชิ้น':'โดนระเบิด!',1.53)
-  }
-  let status=''
-  function hud(r,p){
-    const flags=[
-      [K.Speed,p.speed,'เร็ว'],[K.Shield,p.guard,'โล่'],[K.Thunder,p.stun,'มึน'],
-      [K.Ice,p.frozen||p.slow,p.slow?'ช้าลง':'แช่แข็ง'],
-      [K.Chicken,r.chickens.find(c=>c.target===p.id)?.end-r.tick,'ไก่ไล่!']
-    ].filter(([,time])=>time>0)
-    const code=flags.map(([i,time,name])=>name+Math.ceil(time/HZ)).join()
-    if(code===status)return
-    status=code
-    $('#buffs').innerHTML=flags.map(([i,time,name])=>
-      '<span style="background:'+info[i][3]+'"><img alt="" src="'+art[i]+'">'+name+' '+Math.ceil(time/HZ)+'s</span>').join('')
   }
   function step(r,dt,menu){
     const pickups=menu?preview:r.powers
@@ -224,11 +209,10 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio,i
       a.target.visible=r.chickens.some(c=>c.target===p.id)
     }
     impact.step(r,dt,menu)
-    if(!menu)hud(r,r.players[r.human])
   }
   function showcase(renderer,dt){
     for(const m of demos)m.update(dt)
     renderer.render(gallery,cam)
   }
-  return {step,event,clear,showcase,art}
+  return {step,event,clear,showcase,art,tones:info.map(entry=>entry[3])}
 }
