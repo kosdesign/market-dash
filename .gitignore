@@ -9,3 +9,6 @@ data/
 # Offline Blender camera study
 /output/crossroads/
 /output/applebell/
+
+# Private Sound source recordings and continuation files
+/output/applebell-sound-sources/

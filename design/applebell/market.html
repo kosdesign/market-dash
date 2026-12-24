@@ -166,11 +166,41 @@ td div{display:flex;align-items:center;gap:.44cqw}
 #lab #attacks [aria-pressed=true],#lab #again{background:#ffbe29;color:#552c14;box-shadow:inset 0 -.28cqw #e89222}
 #lab #guard{padding-left:.36cqw}
 #lab #guard[aria-pressed=true],#labRace{background:#00755e;color:white}
+#soundOpen{position:absolute;left:1.5%;top:12%;height:3.85cqw;padding:0 1.3cqw 0 .58cqw;gap:.45cqw;font-size:1.42cqw;border-radius:3cqw}
+#soundOpen svg{width:2.86cqw;height:2.86cqw}
+#soundStatus{position:absolute;bottom:1.25%;left:50%;transform:translateX(-50%);z-index:5;background:#123d36e8;color:#fff3d5;border-radius:2cqw;padding:.6cqw 1.23cqw;font-size:1.2cqw;pointer-events:none}
+#lobby:not([hidden])~#soundStatus,#lab:not([hidden])~#soundStatus{display:none}
+#audioPanel{margin:auto;padding:0;border:0;background:none;color:var(--ink);overflow:visible;max-width:100%;max-height:100%}
+#audioPanel::backdrop{background:#09251ed1;backdrop-filter:blur(.27cqw)}
+#audioPanel .panel{width:49cqw;border-radius:2.3cqw;padding:2cqw 2.8cqw 1.7cqw;text-align:center;position:relative}
+#soundTitle{font-size:2.5cqw;margin:.36cqw 0 1.25cqw}
+#audioClose{position:absolute;top:1.35cqw;right:1.5cqw;background:#125441;color:white;border-radius:50%;width:3.15cqw;height:3.15cqw;font-size:2.3cqw}
+#audioPanel label{display:grid;grid-template-columns:11cqw 1fr 5cqw;align-items:center;text-align:left;gap:1cqw;font-size:1.47cqw;height:3.65cqw}
+#audioPanel input{width:100%;margin:0;accent-color:#00846c;cursor:pointer}
+#audioPanel output{text-align:right;font-variant-numeric:tabular-nums;color:#00765c}
+#samples{margin-top:1.4cqw;border-top:.17cqw dashed #e1bf83;padding-top:1.36cqw}
+#samples strong{font-size:1.46cqw}
+#moods{margin:1.12cqw 0;gap:.29cqw}
+#moods button{background:#f7e6bb;padding:.64cqw .86cqw;border-radius:1.2cqw;font-size:1.23cqw;flex:1}
+#moods [aria-pressed=true]{background:var(--gold);box-shadow:inset 0 -.22cqw #e99516}
+#voices{gap:1cqw}
+#voices button{flex-direction:column;color:var(--color);font-size:1.39cqw;gap:.24cqw}
+#voices img{width:8.1cqw;border-radius:50%;border:.25cqw solid var(--color);box-shadow:0 .29cqw #67441b33}
+#voices button.listening img{box-shadow:0 0 0 .32cqw #fff9db,0 0 0 .64cqw var(--gold);transform:translateY(-.25cqw)}
+#voices button.listening span{background:#ffdf7a;padding:0 .56cqw;border-radius:.6cqw}
+#mute,#pauseSound{font-size:1.3cqw;gap:.55cqw;border-radius:2cqw;padding:.65cqw 1.4cqw;background:#e4f4d4;color:#00654f}
+#mute{margin:1.24cqw auto 0}
+#mute[aria-pressed=true]{background:#00654f;color:white}
+#pauseSound{margin:.6cqw auto}
 </style>
 <main>
 <div id="world"><div id="flash"></div></div>
 <div id="loading">กำลังเปิดร้าน…</div>
 <section id="lobby" hidden>
+  <button id="soundOpen" class="chip" title="ปรับเสียงและลองฟังเสียงตัวละคร">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#008670"/><path d="M9 16h5l7-6v20l-7-6H9Z" fill="#fff5c9"/><path d="M25 15q5 5 0 10m4-14q9 9 0 18" fill="none" stroke="#ffd456" stroke-width="2.7" stroke-linecap="round"/></svg>
+    <span>เสียง</span>
+  </button>
   <button id="reactionsBtn" class="chip" title="ท่าทาง (R)"><img alt="">ท่าทาง</button>
   <button id="guideBtn" class="chip" title="ไอเทม (I)"><img alt="">ไอเทม</button>
   <button id="labBtn" class="chip" title="ทดลองพลัง (V)"><img alt="">ทดลองพลัง</button>
@@ -203,6 +233,28 @@ td div{display:flex;align-items:center;gap:.44cqw}
     <button id="again" title="Space">↻ ดูอีกครั้ง</button>
   </footer>
 </section>
+<div id="soundStatus" hidden>ปิดเสียงอยู่ · M</div>
+<dialog id="audioPanel" aria-labelledby="soundTitle">
+  <div class="panel">
+    <button id="audioClose" aria-label="ปิด">×</button>
+    <h2 id="soundTitle">ลองฟังเสียง</h2>
+    <label>เพลง<input type="range" name="music" min="0" max="100"><output></output></label>
+    <label>เอฟเฟกต์<input type="range" name="effects" min="0" max="100"><output></output></label>
+    <label>เสียงตัวละคร<input type="range" name="voices" min="0" max="100"><output></output></label>
+    <div id="samples">
+      <strong>เลือกอารมณ์ แล้วแตะตัวละครเพื่อฟังเสียง</strong>
+      <div id="moods" class="row">
+        <button data-mood="hello" aria-pressed="true">ทักทาย</button>
+        <button data-mood="happy">ดีใจ</button>
+        <button data-mood="ouch">ตกใจ</button>
+        <button data-mood="sad">เสียใจ</button>
+        <button data-mood="panic">หนีไก่</button>
+      </div>
+      <div class="row" id="voices"></div>
+    </div>
+    <button id="mute" title="M">ปิดเสียง</button>
+  </div>
+</dialog>
 <section id="hud" hidden>
   <div id="rushGlow"></div>
   <div id="order" class="chip"></div>
@@ -219,6 +271,7 @@ td div{display:flex;align-items:center;gap:.44cqw}
   <div class="panel">
     <h2 id="title"></h2><p id="details"></p>
     <button id="cameraMotion" aria-pressed="false" hidden></button>
+    <button id="pauseSound">ปรับเสียง</button>
     <table id="results" hidden></table>
     <div class="row"><button class="alt" id="home">เลือกตัวละคร</button><button class="alt" id="help">ไอเทม</button><button class="cta" id="primary">เล่นอีกครั้ง</button></div>
   </div>

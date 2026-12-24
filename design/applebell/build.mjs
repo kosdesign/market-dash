@@ -20,6 +20,8 @@ const page = readFileSync(local('market.html'),'utf8').replace('HALL_IMAGE', hal
 const license = readFileSync(local('../../node_modules/three/LICENSE'),'utf8')
 const models = [asset(out + 'Market.glb'), asset('../mochi-mint/animated/Mochi.glb'),
   asset('../friends/Pip.glb'), asset('../friends/Boba.glb'), asset('../friends/Miso.glb'), asset('powers/Powers.glb'), asset('impact/Impact.glb')]
+const sound = Object.fromEntries(['Applebell','FinalDash','Calls'].map(name =>
+  [name, readFileSync(local('sound/'+name+'.mp3')).toString('base64')]))
 const script = result[0].output[0].code.replaceAll('</script>', '<\\/script>')
 writeFileSync(local(out + 'Applebell.html'), page + '\n<!-- ' + license + fontLicense + ' -->\n<script>const models=' +
-  JSON.stringify(models) + ';' + script + '</script>')
+  JSON.stringify(models) + ', soundFiles=' + JSON.stringify(sound) + ';' + script + '</script>')

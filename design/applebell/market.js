@@ -1,3 +1,4 @@
+import { setupAudio } from './sound/controls.js'
 import * as T from 'three'
 import { setupLab } from './impact/lab.js'
 import { suspension } from './feel/cart.js'
@@ -206,6 +207,7 @@ async function openShop() {
     shopper(mochi,'Mochi','#06765c',0),shopper(pip,'Pip','#d94b19',.68),
     shopper(boba,'Boba','#275dbe',1.33),shopper(miso,'Miso','#c82b65',1.94)
   ]
+  const audio=setupAudio(soundFiles,cast)
   const powers=powerView({glb:powerGLB,impactGLB,film,templates,scene,cast,view,icon,shadow,project,show,studio})
   const room=showRoom(studio,cast,shadow)
   const fx=effects(scene)
@@ -272,6 +274,7 @@ async function openShop() {
     }
   }
   function events(){
+    audio.events(race)
     for(const e of race.events){
       powers.event(e,race.players[selected])
       fx.event(e)
@@ -322,7 +325,8 @@ async function openShop() {
     keys.clear()
     wantDash=false
   }
-  function reset(menu){
+  function reset(menu,testing=false){
+    audio.reset(menu?'menu':testing?'lab':'countdown')
     if(champions.length){
       for(const c of champions)scene.add(c.anchor)
       champions=[]
@@ -363,12 +367,16 @@ async function openShop() {
     document.activeElement.blur()
   }
   function choose(index){
-    if(mode==='menu')cast[index].cheer()
+    if(mode==='menu'){
+      cast[index].cheer()
+      audio.select(index)
+    }
     selected=index
     cast.forEach((c,i)=>c.seat.setAttribute('aria-pressed',String(i===selected)))
   }
   function pause(){
     if(mode==='paused'){
+      audio.pause(false)
       mode=pausedFrom
       last=performance.now()
       dialog.hidden=true
@@ -378,6 +386,7 @@ async function openShop() {
     if(mode!=='playing' && mode!=='countdown')return
     release()
     pausedFrom=mode
+    audio.pause(true)
     mode='paused'
     $('#cameraMotion').hidden=false
     $('#help').hidden=false
@@ -400,6 +409,7 @@ async function openShop() {
   function finish(){
     release()
     mode='finished'
+    audio.results()
     fx.clear()
     powers.clear()
     film.reset()
@@ -441,7 +451,7 @@ async function openShop() {
     for(const b of lengths)b.setAttribute('aria-pressed',String(btn===b))
   }
   const lab=setupLab(powers.art,()=>{
-    reset(false)
+    reset(false,true)
     mode='lab'
     countdown=0
     $('#lab').hidden=false
@@ -458,6 +468,7 @@ async function openShop() {
   window.onblur=release
   document.onvisibilitychange=()=>{
     if(document.hidden && (mode==='playing'||mode==='countdown'))pause()
+    audio.pause(mode==='paused')
   }
   const guide=$('#guide'),grid=$('#gridview')
   observer.observe(grid)
@@ -498,6 +509,7 @@ async function openShop() {
   }
   $('#reactionsBtn').onclick=$('#closeReactions').onclick=toggleReactions
   window.onkeydown=e=>{
+    if($('#audioPanel').open)return
     if(mode==='lab'){
       if(!e.repeat)lab.key(e)
       return
@@ -529,7 +541,7 @@ async function openShop() {
       return
     }
     if(mode==='menu' && /^Digit[1-4]$/.test(e.code))choose(Number(e.code.at(-1))-1)
-    if(e.code==='Enter' && !e.repeat && mode==='menu' && e.target!==$('#labBtn') && e.target!==$('#guideBtn') && e.target!==$('#reactionsBtn')){
+    if(e.code==='Enter' && !e.repeat && mode==='menu' && e.target!==$('#soundOpen') && e.target!==$('#labBtn') && e.target!==$('#guideBtn') && e.target!==$('#reactionsBtn')){
       e.preventDefault()
       reset(false)
       return
@@ -604,7 +616,9 @@ async function openShop() {
     while(accumulator>=1 && !race.finished){
       accumulator--
       if(countdown){
-        if(!--countdown)mode='playing'
+        countdown--
+        if(countdown%HZ===0)audio.count(countdown/HZ)
+        if(!countdown)mode='playing'
         continue
       }
       if(mode==='lab')lab.beforeTick(race)
@@ -615,6 +629,7 @@ async function openShop() {
       })
       wantDash=false
       events()
+      audio.tick(race)
       for(const p of race.players)cast[p.id].chassis.step(p)
       if(race.duration-race.tick===10*HZ && race.tick>=noticeEnd)show('10 วินาทีสุดท้าย!',1.18)
     }
@@ -703,6 +718,7 @@ async function openShop() {
       syncSpills()
       fx.step(dt)
       const behind=!menu && local.z<centerZ && local.z>4.8 && Math.abs(local.x-14)<2.3
+      if(!menu)audio.motion(race)
       powers.step(race,dt,menu)
       motion.step(dt,behind,local.lane,local.parked/PARK)
       if(!menu && mode!=='lab')hud(local)
