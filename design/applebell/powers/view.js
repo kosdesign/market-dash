@@ -1,3 +1,4 @@
+import { fivePoint } from '../reactions/effects.js'
 import * as T from 'three'
 import { PowerKind as K, BLAST_RADIUS, BOMB_WARNING_SECONDS } from '../../../shared/powerups.ts'
 import { HZ, displaySpots } from './rules.js'
@@ -33,7 +34,7 @@ export function library(glb) {
   })
 }
 
-export function powerView({glb,scene,cast,view,icon,shadow,project,burst,show,studio}){
+export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio}){
   const make=library(glb)
   const models=new Map()
   const preview=displaySpots.map(([x,z],kind)=>({x,z,kind,id:-kind-1}))
@@ -57,12 +58,13 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,burst,show,st
   const halo=new T.RingGeometry(.92,1,64)
   const disc=new T.CircleGeometry(1,64)
   const blob=new T.SphereGeometry(1,24,16)
-  const chip=new T.OctahedronGeometry(.18)
   const tube=new T.CylinderGeometry(1,1,1,7)
   const crystal=new T.IcosahedronGeometry(1,0)
   const flat=(color,opacity=1)=>new T.MeshBasicMaterial({
     color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide
   })
+  const flash=flat(0xfff996,.35)
+  flash.blending=T.AdditiveBlending
   const warning=flat(0xff2346)
   const red=flat(0xff2346)
   const sky=flat(0x6af9ff,.83)
@@ -70,7 +72,11 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,burst,show,st
   const lime=flat(0xa3ff2d)
   const pink=flat(0xff6370,.14)
   const purple=flat(0xab46ec)
-  const snow=new T.MeshPhongMaterial({color:0x71edff,flatShading:true,transparent:true,opacity:.36,depthWrite:false})
+  const snow=new T.MeshPhongMaterial({color:0x68dfff,emissive:0x003670,flatShading:true,transparent:true,opacity:.31,depthWrite:false})
+  const edges=new T.EdgesGeometry(crystal)
+  const frost=new T.LineBasicMaterial({color:0xe5ffff,transparent:true,opacity:.54,depthWrite:false})
+  const splinter=new T.OctahedronGeometry(1)
+  const frostTip=new T.MeshPhongMaterial({color:0xa1f6ff,emissive:0x2278ac,flatShading:true})
   const bubbleMat=new T.ShaderMaterial({
     transparent:true,depthWrite:false,
     vertexShader:`varying vec3 n;
@@ -92,16 +98,27 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,burst,show,st
     return m
   }
   const effects=[]
-  const actors=cast.map(({anchor})=>{
+  const actors=cast.map(c=>{
+    const {anchor}=c
     const bubble=new T.Mesh(blob,bubbleMat)
     bubble.scale.set(1.38,1.48,1.64)
     anchor.add(at(bubble,0,1.28,0))
     const cage=new T.Mesh(crystal,snow)
     cage.scale.set(1.29,1.67,1.75)
+    cage.add(new T.LineSegments(edges,frost))
+    for(let i=0;i<12;i++){
+      const spike=new T.Mesh(splinter,frostTip)
+      const a=i*Math.PI/6
+      spike.position.set(.63*Math.cos(a),-.49,.66*Math.sin(a))
+      spike.scale.set(.16,i%2?.22:.34,.16)
+      spike.rotation.set(.46*Math.sin(a),a,-.46*Math.cos(a))
+      cage.add(spike)
+    }
     anchor.add(at(cage,0,1.16,0))
     const stars=new T.Group()
     for(let i=0;i<4;i++){
-      const bit=new T.Mesh(chip,i%2?gold:purple)
+      const bit=new T.Mesh(fivePoint,i%2?gold:purple)
+      bit.scale.setScalar(.16)
       stars.add(at(bit,.67*Math.cos(i*Math.PI/2),0,.67*Math.sin(i*Math.PI/2)))
     }
     anchor.add(at(stars,0,2.56,-.49))
@@ -113,6 +130,8 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,burst,show,st
     }
     anchor.add(streaks)
     const target=ground(anchor,halo,red,1.23,.043)
+    c.cage=cage
+    c.stars=stars
     return {bubble,cage,stars,streaks,target}
   })
   function add(o,menu,chasing){
@@ -172,8 +191,12 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,burst,show,st
       bolt.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize())
       root.add(bolt)
     }
+    const light=new T.Mesh(blob,flash)
+    light.position.set(0,1.74,0)
+    light.scale.set(1.58,1.83,1.65)
+    root.add(light)
     scene.add(at(root,p.x,0,p.z))
-    effects.push({mesh:root,life:.43,t:0})
+    effects.push({mesh:root,light,life:.43,t:0})
   }
   function event(e,local){
     const {p,kind}=e
@@ -181,19 +204,16 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,burst,show,st
     if(kind==='power'){
       const k=e.power.kind
       wave(p,1.5,k===K.Shield?sky:gold,.36)
-      burst(p.x,p.z,7,false)
       if(k===K.Ice)wave(p,25,sky,.75)
       if(me)show(info[k][1]+'  •  '+info[k][2],1.8)
     }else if(kind==='blast'){
       wave(e.bomb,BLAST_RADIUS,red,.43)
-      burst(e.bomb.x,e.bomb.z,24,true)
     }else if(kind==='strike'){
       zap(p)
       if(me)show('โดนฟ้าผ่า! ของในรถหาย',2)
     }else if(kind==='freeze'){
       if(me)show('โดนแช่แข็ง!',1.55)
     }else if(kind==='peck'){
-      burst(p.x,p.z,8,true)
       if(me)show('ไก่วิ่งชน!',.94)
     }else if(kind==='blocked'){
       wave(p,1.95,sky,.49)
@@ -248,7 +268,10 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,burst,show,st
         scene.remove(e.mesh)
         effects.splice(i,1)
       }else if(e.radius)e.mesh.scale.setScalar(e.t*e.radius)
-      else e.mesh.scale.x=e.mesh.scale.z=1+.2*Math.sin(e.t*30)
+      else{
+        e.mesh.scale.x=e.mesh.scale.z=1+.2*Math.sin(e.t*30)
+        e.light.material.opacity=.6*(1-e.t)**3
+      }
     }
     for(const p of r.players){
       const a=actors[p.id]

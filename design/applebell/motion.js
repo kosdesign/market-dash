@@ -3,7 +3,7 @@ import * as T from 'three'
 const clamp = T.MathUtils.clamp
 const arc = t => 4*t*(1-t)
 
-function starGeometry() {
+export function starGeometry() {
   const star = new T.Shape()
   for (let i=0;i<8;i++) {
     const r = i%2 ? .34 : 1

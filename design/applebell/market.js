@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { acting, reactionState, takes } from './reactions/acting.js'
+import { effects } from './reactions/effects.js'
+import { showRoom } from './reactions/show.js'
 import { powerView } from './powers/view.js'
 import { marketMotion } from './motion.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -118,10 +121,19 @@ async function openShop() {
       o.material.side=T.DoubleSide
     })
     const portrait=icon(model,name==='Miso'?.87:.769,1.48)
-    const mixer=new T.AnimationMixer(model)
-    const actions=Object.fromEntries(animations.map(a=>[a.name,mixer.clipAction(a)]))
-    const cart=model.getObjectByName('Cart')
+    const rig=acting(model,animations,name),feel=reactionState()
     const originals=['Apple_Prop','Baguette_Prop'].map(n=>model.getObjectByName(n))
+    originals.forEach(o=>o.visible=false)
+    const portraits={Idle:portrait}
+    // Capture each expression once. The HUD stays readable even with a
+    // shopper facing away, without drawing four more cameras every frame.
+    for(const [key,[,,,sample]] of Object.entries(takes)){
+      rig.step(key,sample)
+      const head=model.getObjectByName('Head').localToWorld(new T.Vector3(0,-.18,.47))
+      portraits[key]=icon(model,name==='Miso'?.84:.74,head.y)
+      rig.reset()
+    }
+    const cart=model.getObjectByName('Cart')
     const bag=new T.Group()
     bag.rotation.x=Math.PI/2
     cart.add(bag)
@@ -152,10 +164,10 @@ async function openShop() {
     face.style.setProperty('--color',color)
     face.innerHTML='<img alt="'+name+'" src="'+portrait+'"><b>0</b>'
     $('#pause').before(face)
-    let active,cheer=0
+    let lastFace='Idle',cheer=0
     function reset(menu) {
-      mixer.stopAllAction()
-      active=null
+      rig.reset()
+      feel.reset()
       cheer=0
       originals.forEach(o=>o.visible=menu)
       bag.clear()
@@ -163,14 +175,13 @@ async function openShop() {
     function step(p,pose,dt,me) {
       if(cheer>0 && pose==='Idle')pose='Celebrate'
       cheer=Math.max(0,cheer-dt)
-      if(actions[pose]!==active){
-        const old=active
-        active=actions[pose].reset().play()
-        if(old)active.crossFadeFrom(old,.12,false)
-        else if(pose==='Idle')active.time=offset
+      rig.step(pose,dt,pose==='Idle'?offset:0,Math.hypot(p.vx,p.vz)>.25)
+      const mood=portraits[pose]?pose:'Idle'
+      if(mood!==lastFace){
+        face.firstChild.src=portraits[mood]
+        if(mood!=='Idle')face.firstChild.animate([{scale:.8},{scale:1.22},{scale:1}],{duration:290})
+        lastFace=mood
       }
-      active.timeScale=pose==='Dash'?2.4:pose==='Hit'?2.3:pose==='Checkout'?1.4:pose==='Celebrate' && cheer>0?1.6:1
-      mixer.update(dt)
       anchor.position.set(p.x,.304,p.z)
       anchor.rotation.y=p.yaw
       // The chassis leans out while velocity catches up to a steering change.
@@ -186,13 +197,16 @@ async function openShop() {
       if(p.parked)bar.style.setProperty('--progress',p.parked/PARK*100+'%')
       project(label,p.x-.68*Math.sin(p.yaw),3.12+(cheer>0?.36:0),p.z-.68*Math.cos(p.yaw))
     }
-    return {anchor,name,color,seat,face,portrait,bag,reset,step,label,cheer:()=>{cheer=1.83}}
+    return {anchor,name,color,seat,face,portrait,portraits,feel,bag,reset,step,label,cheer:()=>{cheer=1.83}}
   }
   const cast=[
     shopper(mochi,'Mochi','#06765c',0),shopper(pip,'Pip','#d94b19',.68),
     shopper(boba,'Boba','#275dbe',1.33),shopper(miso,'Miso','#c82b65',1.94)
   ]
-  const powers=powerView({glb:powerGLB,scene,cast,view,icon,shadow,project,burst,show,studio})
+  const powers=powerView({glb:powerGLB,scene,cast,view,icon,shadow,project,show,studio})
+  const room=showRoom(studio,cast,shadow)
+  const fx=effects(scene)
+  $('#reactionsBtn img').src=cast[3].portraits.Full
   renderer.setSize(view.clientWidth,view.clientHeight)
   const idle=[
     {x:9.35,z:14.37,yaw:.56},{x:18.75,z:8.96,yaw:-.79},
@@ -205,34 +219,6 @@ async function openShop() {
   let pausedFrom,drag,dx=0,dz=0,wantDash=false,noticeEnd=0,lastList=''
   let last=performance.now()
   const spills=new Map(),slots=new Map()
-  const dust=[]
-  const puff=new T.SphereGeometry(1,7,5)
-  const snow=new T.MeshBasicMaterial({color:0xfff4cd})
-  const spark=new T.MeshBasicMaterial({color:0xffc01f})
-  function burst(x,z,count,hard) {
-    for(let i=0;i<count;i++){
-      const a=i/count*Math.PI*2+Math.random()
-      const mesh=new T.Mesh(puff,hard && i%2?spark:snow)
-      scene.add(mesh)
-      mesh.position.set(x,.42+Number(hard)*.47,z)
-      dust.push({mesh,age:0,x:Math.sin(a),z:Math.cos(a),hard})
-    }
-  }
-  function debris(dt) {
-    for(let i=dust.length-1;i>=0;i--){
-      const d=dust[i], t=d.age+=dt*(d.hard?2.15:3.6)
-      if(t>=1){
-        scene.remove(d.mesh)
-        dust.splice(i,1)
-        continue
-      }
-      const speed=d.hard?3.6:1.2
-      d.mesh.position.x+=d.x*speed*dt
-      d.mesh.position.z+=d.z*speed*dt
-      d.mesh.position.y=d.hard?.73+4*t*(1-t):.42+t*.37
-      d.mesh.scale.setScalar((1-t)*(d.hard?.23:.14))
-    }
-  }
   function show(text,sec=1.35) {
     toast.textContent=text
     noticeEnd=race.tick+HZ*sec
@@ -269,6 +255,8 @@ async function openShop() {
       s.root.position.set(T.MathUtils.lerp(g.fromX,g.x,u),.29,T.MathUtils.lerp(g.fromZ,g.z,u))
       s.item.position.y=.5+u*(1-u)*5+.09*Math.sin(race.tick*.13)
       s.item.rotation.y=u*7+race.tick*.042
+      s.item.rotation.z=(g.type%2?1:-1)*Math.PI*2*u
+      s.item.rotation.x=.31*Math.sin(u*Math.PI*2)
       s.marker.visible=u>=1
       s.marker.material.color.setHex(race.tick<g.unlock?0x43deff:0xffcc36)
       s.root.scale.setScalar(clamp((g.end-race.tick)/18,0,1))
@@ -281,11 +269,11 @@ async function openShop() {
   function events(){
     for(const e of race.events){
       powers.event(e,race.players[selected])
+      fx.event(e)
+      if(e.p)cast[e.p.id].feel.event(e,race.tick)
       const {p}=e
       if(e.kind==='pickup')pickup(p,e.slot,e.source)
-      if(e.kind==='dash')burst(p.x,p.z,6,false)
       if(e.kind==='impact'){
-        burst((e.a.x+e.b.x)/2,(e.a.z+e.b.z)/2,e.hard?12:4,e.hard)
         if(e.hard && [e.a.id,e.b.id].includes(selected))show('ชนแล้ว!',.63)
       }
       if(e.kind==='spill'){
@@ -324,6 +312,7 @@ async function openShop() {
     accumulator=noticeEnd=0
     last=performance.now()
     lastList=''
+    $('#pause').disabled=false
     motion.reset()
     powers.clear()
     for(const s of spills.values()){
@@ -332,7 +321,7 @@ async function openShop() {
     }
     spills.clear()
     slots.clear()
-    debris(1)
+    fx.clear()
     goods.forEach(g=>g.delay=0)
     cast.forEach(c=>c.reset(menu))
     $('#hud').hidden=menu
@@ -380,6 +369,7 @@ async function openShop() {
   function finish(){
     release()
     mode='finished'
+    fx.clear()
     powers.clear()
     $('#help').hidden=true
     const list=ranking(race),winners=list.filter(o=>o.rank===1)
@@ -402,7 +392,7 @@ async function openShop() {
     $('#results').innerHTML='<tr><th>อันดับ</th><th>นักช้อป</th><th>ครบใบ</th><th>ส่งแล้ว</th><th>คะแนน</th></tr>'+
       list.map(({p,rank})=>{
         const c=cast[p.id],me=selected===p.id
-        return '<tr class="'+(me?'me':'')+'"><td>'+rank+'</td><td><div><img alt="" src="'+c.portrait+'">'+c.name+
+        return '<tr class="'+(me?'me':'')+'"><td>'+rank+'</td><td><div><img alt="" src="'+c.portraits[rank===1?'Celebrate':'Lost']+'">'+c.name+
           (me?' (คุณ)':'')+'</div></td><td>'+p.orders+'</td><td>'+p.items+' ชิ้น</td><td>'+p.score+'</td></tr>'
       }).join('')
     $('#results').hidden=false
@@ -428,7 +418,7 @@ async function openShop() {
   const guide=$('#guide'),grid=$('#gridview')
   observer.observe(grid)
   function toggleGuide(){
-    if(mode==='finished')return
+    if(mode==='finished'||mode==='ending')return
     if(guide.hidden){
       if(mode!=='menu' && mode!=='paused')pause()
       guide.hidden=false
@@ -444,7 +434,39 @@ async function openShop() {
     if(guide.hidden && mode==='paused')renderer.render(scene,camera)
   }
   $('#guideBtn').onclick=$('#closeGuide').onclick=$('#help').onclick=toggleGuide
+  const reactions=$('#reactions'),theater=$('#theater')
+  observer.observe(theater)
+  function toggleReactions(){
+    if(mode!=='menu'||!guide.hidden)return
+    reactions.hidden=!reactions.hidden
+    $('#lobby').inert=!reactions.hidden
+    if(reactions.hidden){
+      for(const c of cast)scene.add(c.anchor)
+      view.append(screen)
+      reset(true)
+    }else{
+      powers.clear()
+      room.enter()
+      theater.append(screen)
+      $('#closeReactions').focus()
+    }
+    resize()
+  }
+  $('#reactionsBtn').onclick=$('#closeReactions').onclick=toggleReactions
   window.onkeydown=e=>{
+    if(mode==='ending'){
+      if(e.code==='Enter' && !e.repeat)finish()
+      return
+    }
+    if(!e.repeat && (e.code==='KeyR' || !reactions.hidden && e.code==='Escape')){
+      toggleReactions()
+      return
+    }
+    if(!reactions.hidden){
+      if(e.code==='ArrowLeft')room.skip(-1)
+      if(e.code==='ArrowRight')room.skip(1)
+      return
+    }
     if(!e.repeat && (e.code==='KeyI' || (!guide.hidden && e.code==='Escape'))){
       toggleGuide()
       return
@@ -455,7 +477,7 @@ async function openShop() {
       return
     }
     if(mode==='menu' && /^Digit[1-4]$/.test(e.code))choose(Number(e.code.at(-1))-1)
-    if(e.code==='Enter' && !e.repeat && mode==='menu' && e.target!==$('#guideBtn')){
+    if(e.code==='Enter' && !e.repeat && mode==='menu' && e.target!==$('#guideBtn') && e.target!==$('#reactionsBtn')){
       e.preventDefault()
       reset(false)
       return
@@ -540,33 +562,69 @@ async function openShop() {
       wantDash=false
       events()
     }
-    if(race.finished){timer.textContent='0:00';finish()}
+    if(race.finished){
+      release()
+      mode='ending'
+      hud(race.players[selected])
+      syncSpills()
+      $('#pause').disabled=true
+      powers.clear()
+      fx.clear()
+      toast.hidden=cues.hidden=true
+      tip.textContent='หมดเวลา!'
+      dash.disabled=true
+      endTime=0
+      const high=Math.max(...race.players.map(p=>p.score))
+      for(const p of race.players){
+        const win=p.score===high
+        const c=cast[p.id]
+        c.finishPose=win?'Celebrate':'Lost'
+        c.finishYaw=p.yaw
+        if(win)fx.party(p)
+      }
+    }
+  }
+  let endTime=0
+  function ending(dt){
+    endTime+=dt
+    const turn=1-Math.max(0,1-endTime/.47)**3
+    for(const p of race.players){
+      const c=cast[p.id]
+      const yaw=c.finishYaw*(1-turn)+turn*.12*(14-p.x)/11
+      c.step({...p,yaw,turn:0,parked:0,bump:0,shield:0},c.finishPose,dt,p.id===selected)
+    }
+    fx.step(dt)
+    const p=race.players[selected]
+    motion.step(dt,p.z<centerZ && p.z>4.8 && Math.abs(p.x-14)<2.3,-1,0)
+    renderer.render(scene,camera)
+    if(endTime>=1.85)finish()
   }
   function frame(now) {
     const dt=clamp((now-last)/1000,0,.25)
     last=now
-    if(!guide.hidden){
-      powers.showcase(renderer,dt)
+    if(!guide.hidden || !reactions.hidden){
+      if(!guide.hidden)powers.showcase(renderer,dt)
+      else room.step(renderer,dt)
       requestAnimationFrame(frame)
       return
     }
     if(mode==='playing' || mode==='countdown')advance(dt)
-    if(mode==='finished')victory(dt)
+    if(mode==='ending')ending(dt)
+    else if(mode==='finished')victory(dt)
     else if(mode!=='paused'){
       const menu=mode==='menu', local=race.players[selected]
       for(const p of race.players) {
         const me=p.id===selected
-        const moving=Math.hypot(p.vx,p.vz)>.25
-        const pose=menu?'Idle':p.frozen?'Frozen':p.stun?'Stunned':p.hit?'Hit':p.dash?'Dash':p.parked?'Checkout':moving?'Run':'Idle'
+        const pose=menu?'Idle':cast[p.id].feel.pose(p,race)
         cast[p.id].step(menu?{...p,...idle[p.id]}:p,pose,dt,me)
-        if(p.dash || (Math.abs(p.turn)>.48 && moving))burst(p.x,p.z,1,false)
+        if(!menu)fx.follow(p,cast[p.id].color,pose,dt)
       }
       goods.forEach((g,i)=>{
         g.delay=(race.goods[i].ready-race.tick)/HZ
         targets[i].visible=!menu && g.delay<=0 && needs(local,g.type)
       })
       syncSpills()
-      debris(dt)
+      fx.step(dt)
       const behind=!menu && local.z<centerZ && local.z>4.8 && Math.abs(local.x-14)<2.3
       powers.step(race,dt,menu)
       motion.step(dt,behind,local.lane,local.parked/PARK)

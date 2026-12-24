@@ -107,8 +107,8 @@ td img{width:3.7cqw;clip-path:circle(49%)}
 td:nth-child(2){text-align:left}
 td div{display:flex;align-items:center;gap:.44cqw}
 @media(orientation:portrait){body:after{content:'หมุนจอเป็นแนวนอนเพื่อเล่นเต็มจอ';position:absolute;top:12%;color:var(--paper)}}
-#guideBtn{position:absolute;top:3%;right:1.5%;font-size:1.42cqw;gap:.3cqw;padding:.1cqw 1.1cqw .1cqw .54cqw;border-radius:4cqw}
-#guideBtn img,#buffs img{width:3.3cqw;height:3.3cqw}
+#reactionsBtn,#guideBtn{position:absolute;top:3%;right:1.5%;font-size:1.42cqw;gap:.3cqw;padding:.1cqw 1.1cqw .1cqw .54cqw;border-radius:4cqw}
+#reactionsBtn img,#guideBtn img,#buffs img{width:3.3cqw;height:3.3cqw}
 #guide{z-index:8}
 #guide .panel{position:relative;padding:1.5cqw 2cqw}
 #guide p{margin:.28cqw 0 .62cqw}
@@ -125,10 +125,26 @@ td div{display:flex;align-items:center;gap:.44cqw}
 .danger{position:absolute;translate:-50% -100%;z-index:2;pointer-events:none;background:#c32449;padding:.12cqw .66cqw}
 .urgent{animation:alert .42s infinite alternate}
 @keyframes alert{to{scale:1.32;background:#fc3726}}
+#reactionsBtn{left:1.5%;right:auto}
+#reactionsBtn img{clip-path:circle(49%)}
+#reactions{z-index:8}
+#reactions .panel{width:86cqw;position:relative;overflow:hidden;padding:2.6cqw 1.8cqw 1.65cqw;background:radial-gradient(#ffe9b5 .13cqw,transparent .14cqw) 0 0/1.7cqw 1.7cqw,#fff8df}
+#reactions .panel:before{content:'';position:absolute;top:0;left:0;right:0;height:1.42cqw;background:repeating-linear-gradient(90deg,#ff725c 0 2.4cqw,#ffefca 2.4cqw 4.8cqw);border-bottom:.28cqw solid #ebaf68}
+#reactions #closeReactions{position:absolute;right:1.35cqw;top:2.35cqw;background:#145944;color:white;font-size:2.36cqw;width:3.3cqw;height:3.3cqw;border-radius:50%}
+#cycle{position:absolute;top:2.65cqw;left:2.1cqw;background:#fff;border:.16cqw solid #d8b981;padding:.52cqw 1cqw;border-radius:3cqw;font-size:1.2cqw}
+#showTitle{display:inline-block;color:#fffbe4;background:#125c48;padding:.51cqw 2.2cqw;border-radius:4cqw;font-size:2.23cqw;box-shadow:0 .28cqw #0c3c33,0 .46cqw #ffc141}
+#showTitle:before,#showTitle:after{content:"✦";font-size:1.7cqw;color:#ffd849;margin:0 .7cqw}
+#theater{position:relative;width:100%;aspect-ratio:8/3;pointer-events:none}
+#shopperNames{margin:-2.35cqw 0 1.45cqw;display:grid;grid-template-columns:repeat(4,1fr);position:relative}
+#shopperNames strong{justify-self:center;color:white;border-radius:2cqw;font-size:1.57cqw;padding:.34cqw 1.5cqw;border:.18cqw solid #fffdf0;box-shadow:0 .24cqw #68331340}
+#poses{display:flex;justify-content:center;gap:.48cqw}
+#poses button{padding:.7cqw 1.15cqw;border-radius:2cqw;font-size:1.38cqw;background:#fff;border:.15cqw solid #e6c78e;box-shadow:0 .2cqw #c99562}
+#poses [aria-pressed=true]{background:#ffcb38;color:#572c0f;border-color:#edac18}
 </style>
 <main>
 <div id="loading">กำลังเปิดร้าน…</div>
 <section id="lobby" hidden>
+  <button id="reactionsBtn" class="chip" title="ท่าทาง (R)"><img alt="">ท่าทาง</button>
   <button id="guideBtn" class="chip" title="ไอเทม (I)"><img alt="">ไอเทม</button>
   <div id="logo"><i class="flag"></i><h1>Market <em>Dash</em></h1><i class="flag"></i></div>
   <div id="intro">แข่งกับบอต 3 ตัว &nbsp;·&nbsp; เก็บตามใบสั่ง จอดส่งที่ <b>PAY</b> &nbsp;·&nbsp; คะแนนสูงสุดชนะ</div>
@@ -164,6 +180,14 @@ td div{display:flex;align-items:center;gap:.44cqw}
     <h2 id="guideTitle">ไอเทมพิเศษ</h2>
     <p>เข็นรถผ่านเพื่อใช้ทันที ยกเว้นระเบิดดาว ให้รีบหนีออกจากวงแดง!</p>
     <div id="gridview"><div id="cards"></div></div>
+  </div>
+</section>
+<section id="reactions" class="modal" role="dialog" aria-modal="true" aria-label="สีหน้าและท่าทาง" hidden>
+  <div class="panel">
+    <button id="closeReactions" aria-label="ปิด">×</button>
+    <button id="cycle"></button><h2 id="showTitle"></h2>
+    <div id="theater"></div><div id="shopperNames"></div>
+    <div id="poses"></div>
   </div>
 </section>
 </main>
