@@ -264,6 +264,7 @@ export function raceHud({cast,icons,powers,film,screenPoint}){
     const cue=countdown?String(Math.ceil(countdown/HZ)):'GO!'
     if(cues.textContent!==cue){
       cues.textContent=cue
+      cues.dataset.signal=cue
       animate(cues,bounce,365)
     }
   }

@@ -160,3 +160,64 @@ test('a Naka launch with only one connected user cannot start after timeout',()=
   assert.equal(game.setup(room,123),false)
   assert(!game.race)
 })
+
+test('chat uses the socket seat, validates presets and throttles each player separately',()=>{
+  const {game,room,players}=makeRoom(2)
+  const events:any[]=[]
+  players[0].socket!.send=(data:any)=>events.push(JSON.parse(data))
+  const chat=(id:unknown,index=0)=>game.action(room,players[index],{type:'chat',id,seat:9})
+  chat(2)
+  assert.equal(events.length,0)
+  game.start(room,1000)
+  events.length=0
+  for(const id of [-1,8,1.2,'hello',null])chat(id)
+  chat(3)
+  chat(5)
+  chat(7,1)
+  assert.deepEqual(events,[{type:'chat',id:3,seat:0},{type:'chat',id:7,seat:1}])
+})
+
+test('a unanimous Friends rematch resets simulation and input but preserves seats and carts',()=>{
+  const {game,room,players}=makeRoom(3)
+  game.start(room,1000)
+  const before=game.race!
+  const vote=(n:number,yes=true)=>game.action(room,players[n],{type:'rematch',yes})
+  vote(0)
+  assert.equal(game.votes.size,0)
+  for(let t=1000;t<=64000;t+=10)game.advance(room,t)
+  assert.equal(room.phase,'finished')
+  vote(0);vote(0);vote(1);vote(1,false)
+  players[2].socket=undefined
+  game.presence(room,players[2])
+  assert.equal(room.phase,'finished')
+  players[0].wantDash=true
+  players[0].inputX=1
+  vote(1)
+  assert.equal(room.phase,'playing')
+  assert.equal(room.tick,0)
+  assert.equal(game.previous,undefined)
+  assert.equal(game.votes.size,0)
+  assert.equal(game.playtime(0),0)
+  assert.equal(game.countdown,180)
+  assert.equal(players[0].wantDash,false)
+  assert.equal(players[0].inputX,0)
+  assert.notEqual(game.race,before)
+  assert.deepEqual(game.race!.players.map(p=>[p.seat,p.avatar,p.score]),[[0,0,0],[1,1,0]])
+  for(let t=0;t<=63000;t+=10)game.advance(room,game.began+t)
+  assert.equal(room.phase,'finished')
+  room.platform={} as any
+  vote(0);vote(1)
+  assert.equal(game.votes.size,0)
+  assert.equal(room.phase,'finished')
+})
+
+test('podium uses the current race lineup, shares ranks and omits forfeits',async()=>{
+  const {placements}=await import('../design/applebell/online/podium.js')
+  const cast=['Mochi','Taro','Sunny','Pip','Boba','Miso']
+  const list=ranking({players:[10,30,20,20,0,40].map((score,id)=>({id,score,out:id===5}))})
+  const slots=placements(list,cast)
+  assert.deepEqual(slots.map(s=>[s.c,s.rank]),[['Taro',1],['Sunny',2],['Pip',2]])
+  assert.equal(slots[0].x,0)
+  const tied=placements(cast.map((_,id)=>({p:{id},rank:1})),cast)
+  assert.equal(new Set(tied.map(s=>s.x)).size,6)
+})

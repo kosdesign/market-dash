@@ -1,3 +1,5 @@
+import { podium } from './online/podium.js'
+import { social } from './online/social.js'
 import { storefront } from './online/storefront.js'
 import { cartMotion } from './online/motion.js'
 import { stateCheck } from './online/wire.js'
@@ -350,7 +352,12 @@ async function openShop() {
   const steering={x:0,z:0,dash:false}
   let shop,entering=false
   let network,soloPick=0,liveMenu=false
+  const chat=social(cast,id=>network.chat(id))
   function reset(menu,testing=false,match=null){
+    chat.reset(!!match && network.social)
+    $('#hud').classList.toggle('multiplayer',!!match)
+    $('#vote').hidden=true
+    $('#primary').disabled=false
     liveMenu=false
     $('#audioPanel').close()
     $('#home').hidden=false
@@ -420,6 +427,7 @@ async function openShop() {
     if(network?.playing){
       if(mode!=='countdown' && mode!=='playing')return
       release()
+      chat.close()
       liveMenu=!liveMenu
       dialog.hidden=!liveMenu
       $('#title').textContent='Race menu'
@@ -452,15 +460,9 @@ async function openShop() {
     $('#primary').textContent='Resume'
     dialog.hidden=false
   }
-  const victoryCam=new T.OrthographicCamera(-2.24,2.24,2.24,-2.24,.1,25)
-  victoryCam.position.set(-.2,3.61,9)
-  victoryCam.lookAt(-.2,1.61,0)
-  function victory(dt) {
-    champions.forEach((c,i)=>{
-      const spacing=champions.length===1?0:2.86
-      c.step({x:spacing*(i-(champions.length-1)/2),z:0,yaw:.56,turn:0},'Celebrate',dt,false)
-    })
-    renderer.render(studio,victoryCam)
+  let awards
+  function victory(dt){
+    awards.render(renderer,dt,film.reduced)
   }
   function finish(){
     release()
@@ -476,14 +478,9 @@ async function openShop() {
     $('#help').hidden=true
     const list=ranking(race),winners=list.filter(o=>o.rank===1)
     const rank=list.find(o=>o.p.id===selected).rank
-    champions=winners.map(({p})=>cast[p.id])
-    for(const c of champions){
-      c.reset(true)
-      studio.add(c.anchor)
-    }
-    victoryCam.zoom=4.48/(4.48+2.86*(champions.length-1))
-    victoryCam.updateProjectionMatrix()
-    $('#victory strong').textContent=champions.length>1?'★ WINNERS ★':'★ WINNER ★'
+    awards??=podium(studio)
+    champions=awards.arrange(list,cast)
+    $('#victory strong').textContent='★  APPLEBELL PODIUM  ★'
     for(const c of cast)c.label.hidden=true
     $('#victory').hidden=false
     $('#hud').hidden=true
@@ -501,8 +498,13 @@ async function openShop() {
       span.textContent=(p.name||cast[p.id].name)+(p.out?' (left)':p.id===selected?' (you)':'')
     })
     $('#results').hidden=false
-    $('#primary').textContent=network.playing?(network.platform?'Back to party':'Main menu'):'Play again'
-    $('#home').hidden=network.playing
+    if(network.playing && network.social && !network.platform){
+      $('#home').textContent='Leave room'
+      if($('#vote').hidden)$('#primary').textContent='Rematch'
+    }else{
+      $('#primary').textContent=network.playing?(network.platform?'Back to party':'Main menu'):'Play again'
+      $('#home').hidden=network.playing
+    }
     dialog.hidden=false
     resize()
     $('#primary').focus({preventScroll:true})
@@ -526,7 +528,12 @@ async function openShop() {
   $('#labRace').onclick=()=>reset(false)
   $('#start').onclick=()=>reset(false)
   $('#home').onclick=()=>network.playing?network.exit():reset(true)
-  $('#primary').onclick=()=>mode==='paused'||liveMenu?pause():network.playing?network.exit():reset(false)
+  $('#primary').onclick=()=>{
+    if(mode==='paused'||liveMenu)return pause()
+    if(!network.playing)return reset(false)
+    if(network.social&&!network.platform)return network.rematch()
+    network.exit()
+  }
   $('#pause').onclick=pause
   window.onblur=release
   document.onvisibilitychange=()=>{
@@ -578,6 +585,7 @@ async function openShop() {
       if(e.code==='Escape')network.exit()
       return
     }
+    if(!liveMenu && chat.key(e))return
     if(network.playing && (e.code==='KeyI'||e.code==='KeyR'))return
     if(liveMenu && !['Escape','KeyP'].includes(e.code))return
     if(mode==='lab'){
@@ -632,6 +640,7 @@ async function openShop() {
   dash.onpointerdown=e=>{e.preventDefault();if(mode==='playing' && !dash.disabled)wantDash=true}
   screen.onpointerdown=e=>{
     if(drag || !['playing','countdown'].includes(mode))return
+    chat.close()
     drag=e
     screen.setPointerCapture(e.pointerId)
     stick.hidden=false
@@ -695,6 +704,7 @@ async function openShop() {
     if(mode==='lab')return
     if(race.finished){
       release()
+      chat.reset()
       mode='ending'
       liveMenu=false
       dialog.hidden=true
@@ -820,6 +830,7 @@ async function openShop() {
     for(const drop of race.drops)if(!spills.has(drop))spill(drop)
   }
   network=multiplayer({pool,
+    signal:msg=>chat.receive(msg,race),
     preview(players,seat){
       shop??=storefront(studio,pool,scene)
       $('#lobby').hidden=true

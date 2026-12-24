@@ -11,10 +11,20 @@ const storage={
   save(value){try{sessionStorage.setItem(key,JSON.stringify(value))}catch{}}
 }
 
-export function multiplayer({pool,preview,preferences,begin,back,count,frame,correct}){
+export function multiplayer({pool,preview,signal,preferences,begin,back,count,frame,correct}){
   const overlay=$('#online'),form=$('#connectForm'),party=$('#party')
   const platform=!!(session||token)
   let ws,seat,room,resume,retry,deadline,attempt=0,playing=false,ended=false
+  let social=false,voted=false
+  const vote=$('#vote')
+  function votes(seats,total){
+    voted=seats.includes(seat)
+    vote.hidden=false
+    vote.textContent=total<2?'No opponents left in the room':seats.length+' / '+total+' ready · Same carts and time'
+    $('#primary').textContent=voted?'Cancel vote':'Rematch'
+    $('#primary').disabled=total<2
+  }
+  function rematch(){tell({type:'rematch',yes:!voted})}
   let heartbeat,sent,awaiting=false
   function probe(){
     if(awaiting)$('#ping').textContent='Slow connection'
@@ -196,6 +206,7 @@ export function multiplayer({pool,preview,preferences,begin,back,count,frame,cor
         case 'error': case 'setup-cancelled':return error(msg.message)
         case 'pick-error':return status(msg.message)
         case 'joined':
+          encode=inputStream()
           ended=false
           attempt=0
           seat=msg.seat
@@ -215,11 +226,17 @@ export function multiplayer({pool,preview,preferences,begin,back,count,frame,cor
           $('#lobby').inert=false
           playing=true
           ended=false
-          encode=inputStream()
+          storage.save(resume)
+          social=!!msg.social
+          voted=false
           if(msg.appleSync===APPLE_SYNC)base=msg.base?Uint8Array.from(msg.base):new Uint8Array(4+2*msg.state.players.length)
           begin(msg.state,seat,msg.countdown)
           if(msg.state.finished)complete()
           return
+        case 'chat':case 'presence':
+          if(playing&&!ended)signal(msg)
+          return
+        case 'votes':return votes(msg.seats,msg.total)
         case 'count':return count(msg.left)
         case 'checkpoint':
           if(msg.base)base=Uint8Array.from(msg.base)
@@ -229,7 +246,15 @@ export function multiplayer({pool,preview,preferences,begin,back,count,frame,cor
       }
     }
     socket.onclose=e=>{
-      if(ws!==socket || ended)return
+      if(ws!==socket)return
+      if(ended){
+        if(!platform && social){
+          storage.save(null)
+          vote.textContent='Room closed'
+          $('#primary').disabled=true
+        }
+        return
+      }
       if(e.code===4001)return error('This seat is open on another device.')
       if(!resume || ++attempt>12)return error('Connection lost. Please try again.')
       screen('Reconnecting…')
@@ -240,7 +265,7 @@ export function multiplayer({pool,preview,preferences,begin,back,count,frame,cor
   function complete(){
     if(ended)return
     ended=true
-    storage.save(null)
+    if(platform||!social)storage.save(null)
     if(platform)toPlatform({type:'ended'})
   }
   let encode=inputStream()
@@ -261,5 +286,5 @@ export function multiplayer({pool,preview,preferences,begin,back,count,frame,cor
     else if(platform)error('Reopen the game from Naka Lite.')
     else if(invitation)entry()
   }
-  return {input,exit,platform,get playing(){return playing},get open(){return !overlay.hidden}}
+  return {input,exit,platform,rematch,chat:id=>tell({type:'chat',id}),get social(){return social},get playing(){return playing},get open(){return !overlay.hidden}}
 }

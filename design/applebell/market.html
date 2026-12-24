@@ -69,9 +69,9 @@ h1 em{font-style:normal;color:#ffcb3f}
 #stick i{display:block;width:48%;height:48%;position:relative;left:26%;top:26%;background:#fff9ddcf;border-radius:50%}
 .modal{background:#09251ecc;z-index:7;backdrop-filter:blur(.25cqw)}
 #dialog{gap:2cqw}
-#victory{width:29cqw;text-align:center;color:#ffe477;position:relative;text-shadow:0 .18cqw #541d12}
+#victory{width:44cqw;text-align:center;color:#ffe477;position:relative;text-shadow:0 .18cqw #541d12}
 #victory strong{font-size:2.24cqw;font-weight:900;letter-spacing:.11cqw}
-#stage{width:29cqw;height:29cqw;position:relative;background:radial-gradient(circle,#ffefa665,transparent 69%)}
+#stage{width:44cqw;height:33cqw;position:relative;background:radial-gradient(circle,#ffefa665,transparent 69%)}
 #medal{font-size:2.51cqw;line-height:1.1;font-weight:900;color:#fff7d8}
 .modal .panel{text-align:center;padding:2cqw 2.6cqw;border-radius:2.4cqw;min-width:36cqw}
 .modal h2{font-size:2.69cqw;line-height:1.25;margin:0}
@@ -281,17 +281,21 @@ td div{display:flex;align-items:center;gap:.44cqw}
   <div id="buffs"></div>
   <div id="tip" class="chip"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m2 4 4 1 4 16h15l4-12H9m2 6h15M15 10l1 10m6-10-1 10" stroke="currentColor" fill="none" stroke-width="2.45" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="26" r="2.3" fill="currentColor"/><circle cx="23" cy="26" r="2.3" fill="currentColor"/></svg><span></span></div>
   <div id="prizes" aria-hidden="true"></div>
+  <button id="chat" class="chip" aria-label="Quick chat" title="Quick chat (C)" aria-expanded="false" aria-controls="phrases" hidden>☺</button>
+  <div id="phrases" class="panel" hidden></div>
+  <div id="presence" role="status" hidden></div>
   <button id="dash" class="cta"><span>» Dash</span></button>
   <div id="toast" role="status" hidden></div><div id="stick" hidden><i></i></div>
   <div id="cue" hidden></div>
 </section>
 <section id="dialog" class="modal" hidden>
-  <div id="victory" hidden><strong>★ WINNER ★</strong><div id="stage"></div><div id="medal"></div></div>
+  <div id="victory" hidden><strong>★ APPLEBELL PODIUM ★</strong><div id="stage"></div><div id="medal"></div></div>
   <div class="panel">
     <h2 id="title"></h2><p id="details"></p>
     <button id="cameraMotion" aria-pressed="false" hidden></button>
     <button id="pauseSound">Sound settings</button>
     <table id="results" hidden></table>
+    <p id="vote" role="status" hidden></p>
     <div class="row"><button class="alt" id="home">Main menu</button><button class="alt" id="help">Power-ups</button><button class="cta" id="primary">Play again</button></div>
   </div>
 </section>

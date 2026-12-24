@@ -13,7 +13,11 @@ Open [Applebell Market](http://localhost:5182/) in a browser. The offline HTML f
 
 Open **Friends**, enter a name and select **Create room**. Share the six-character code or **Copy invite link**. On a LAN, open the game using the host's LAN address before copying a link. A localhost link only works on the host computer. Friends can enter the code under **Join**. Select an available shopper. Tap a shopper or their name at the storefront to switch. The crown marks the host. Guests tap **Ready!** or **Cancel ready**. Changing shoppers clears your ready status. Changing the race length (1 or 4 minutes) clears all guests’ confirmations. The host starts once all connected guests are ready and 2–6 players are online. The online badge shows your own round-trip time to the server, sampled every three seconds in the lobby. The storefront borrows the six race rigs and runs the door animation during the existing countdown. Solo and Friends both offer Mochi, Pip, Boba, Miso, [Taro](../friends/Taro.blend) the raccoon and [Sunny](../friends/Sunny.blend) the cat. Solo pits your shopper against the next three in rotation. Empty seats stay empty.
 
-The race menu leaves the shared clock running. Refresh in the same tab to recover your seat within 30 seconds. Closing the connection unexpectedly reserves a seat. Choosing **Leave race** forfeits it. A connected player takes over if the host leaves the lobby. The game uses one room per round.
+The race menu leaves the shared clock running. Refresh in the same tab to recover your seat within 30 seconds. Closing the connection unexpectedly reserves a seat. Choosing **Leave race** forfeits it. A connected player takes over if the host leaves the lobby. A message appears when another shopper disconnects, returns or leaves.
+
+Tap the smile button next to Dash or press **C** for [Quick Chat](online/Chat.png). Pick a reaction or phrase by tapping or pressing **1–8** in reading order. Escape closes the menu. The server accepts only the eight presets, at most once every 1.5 seconds per shopper.
+
+The [podium](online/Podium.png) includes every finisher in ranks 1–3, with equal heights for ties. **Rematch** votes to race again with the same room, shoppers and duration. Use **Cancel vote** to withdraw. Once all online players agree (at least two), the next countdown starts immediately. Only connected shoppers carry over. **Leave room** exits. Finished rooms expire after 90 seconds of inactivity. Naka Lite parties return to the platform for their next session.
 
 ### Naka Lite
 

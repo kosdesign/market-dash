@@ -108,7 +108,7 @@ function attach(ws:WebSocket,peer:Peer,r:Room,p:Player){
   r.activity=Date.now();
   send(ws,{type:'joined',sync:peer.stream.compact?SYNC_VERSION:undefined,room:r.id,seat:p.seat,token:p.token,phase:r.phase,practice:r.practice,stage:r.arena.id,
     characters:r.platform ? characterPicks(r) : undefined});
-  if(r.apple && r.phase!=='lobby'){r.apple.snapshot(ws);return;}
+  if(r.apple && r.phase!=='lobby'){r.apple.snapshot(ws);r.apple.presence(r,p);return;}
   if(r.phase==='lobby'){
     if(r.platform)announceSetup(r);
     else announceLobby(r);
@@ -354,6 +354,7 @@ wss.on('connection',ws=>{
     if(code===1000&&why.toString()==='Left'){
       p.expires=0;p.forfeited=true;p.cart.fill(0);
     }
+    if(r.phase!=='lobby')r.apple?.presence(r,p);
     if(r.phase==='lobby'){
       if(r.apple && !r.platform && p.forfeited)r.players=r.players.filter(q=>q!==p);
       if(r.platform){ announceSetup(r); advanceSetup(r, Date.now()); }

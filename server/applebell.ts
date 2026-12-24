@@ -1,3 +1,4 @@
+import { phrases, cooldown } from '../design/applebell/online/phrases.js';
 import { randomInt } from 'node:crypto';
 import { WebSocket } from 'ws';
 import { CHARACTER_PICK_MS } from '../shared/match-setup.ts';
@@ -13,6 +14,8 @@ const send=(ws:WebSocket,msg:unknown)=>{if(ws.readyState===WebSocket.OPEN)ws.sen
 
 export class AppleMatch {
   seconds:number;
+  votes=new Set<number>();
+  lastChat=new WeakMap<Player,number>();
   ready=new WeakSet<Player>();
   race?:ReturnType<typeof networkRace>;
   drivers:Player[]=[];
@@ -41,8 +44,60 @@ export class AppleMatch {
     for(const p of r.players)if(connected(p))send(p.socket!,msg);
   }
 
+  broadcast(r:Room,message:unknown){
+    for(const p of r.players)if(connected(p))send(p.socket!,message);
+  }
+
+  presence(r:Room,p:Player){
+    if(r.phase==='playing'){
+      this.broadcast(r,{type:'presence',seat:p.seat,online:!!connected(p),left:p.forfeited});
+    }else if(r.phase==='finished' && !r.platform){
+      if(!connected(p))this.votes.delete(p.seat);
+      this.rematch(r);
+    }
+  }
+
+  rematch(r:Room){
+    if(r.phase!=='finished'||r.platform)return;
+    const online=r.players.filter(connected);
+    if(online.length>=2 && online.every(p=>this.votes.has(p.seat))){
+      // Preserve sockets, room code, seat tokens and input sequence numbers.
+      r.phase='lobby';
+      r.tick=0;
+      this.countdown=countdownTicks;
+      this.previous=undefined;
+      this.lastRepair=new WeakMap();
+      this.onlineTicks.clear();
+      this.votes.clear();
+      this.lastChat=new WeakMap();
+      for(const p of online){
+        p.score=p.orders=p.inputX=p.inputZ=p.lastInput=0;
+        p.wantDash=false;
+      }
+      this.start(r,Date.now());
+    }else{
+      this.broadcast(r,{type:'votes',seats:online.filter(p=>this.votes.has(p.seat)).map(p=>p.seat),total:online.length});
+    }
+  }
+
   action(r:Room,p:Player,msg:Record<string,unknown>){
-    if(r.phase!=='lobby'||!connected(p))return;
+    if(!connected(p))return;
+    if(msg.type==='rematch' && !r.platform && r.phase==='finished' && typeof msg.yes==='boolean'){
+      if(msg.yes)this.votes.add(p.seat);
+      else this.votes.delete(p.seat);
+      r.activity=Date.now();
+      this.rematch(r);
+      return;
+    }
+    if(msg.type==='chat' && r.phase==='playing'){
+      const id=msg.id,now=Date.now();
+      if(typeof id!=='number'||!Number.isInteger(id)||id<0||id>=phrases.length)return;
+      if(now-(this.lastChat.get(p)??0)<cooldown)return;
+      this.lastChat.set(p,now);
+      this.broadcast(r,{type:'chat',seat:p.seat,id});
+      return;
+    }
+    if(r.phase!=='lobby')return;
     if(msg.type==='ping'){
       send(p.socket!,{type:'pong'});
       return;
@@ -110,7 +165,7 @@ export class AppleMatch {
       if(race.tick-(this.lastRepair.get(ws)??-60)<60)return;
       this.lastRepair.set(ws,race.tick);
     }
-    send(ws,{type:repair?'checkpoint':'race',countdown:this.countdown,state:race,
+    send(ws,{type:repair?'checkpoint':'race',countdown:this.countdown,state:race,social:true,
       appleSync:this.compact.has(ws)?APPLE_SYNC:undefined,
       base:this.compact.has(ws)&&this.previous?Array.from(this.previous):undefined});
   }
@@ -153,6 +208,7 @@ export class AppleMatch {
       p.orders=driver.orders;
     });
     r.phase='finished';
+    this.rematch(r);
     return true;
   }
 }
