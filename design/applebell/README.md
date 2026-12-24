@@ -25,7 +25,11 @@ For a live release, check a real party launch, one refresh during the match, all
 
 ### Simulation and assets
 
-The [server](../../server/applebell.ts) owns movement, collisions, pickup priority, power-ups and checkout. [Input replay](online/simulation.js) uses two 60 Hz physics steps per server frame. Clients send 5-byte inputs. Each server frame takes 8–16 bytes before WebSocket framing. Full checkpoints on start, resume, every two seconds and at the finish correct accumulated drift. The scene and HUD stay local.
+The [server](../../server/applebell.ts) owns movement, collisions, pickup priority, power-ups and checkout. [Input replay](online/simulation.js) uses two 60 Hz physics steps per server frame. The [display clock](online/motion.js) interpolates remote carts about 50 ms behind the simulation. Your cart previews steering and braking against the static floor for at most five physics ticks. Only confirmed steps trigger interactions and points.
+
+[Protocol v2](online/wire.js) sends 5-byte inputs on changes, with a refresh every 180 ms while moving. Releasing the controls sends a stop. Idle carts send no movement packets. A 30 Hz server frame starts with a 2-byte tick and a 1-byte mask, followed by optional dash and forfeit masks and two axis bytes per changed cart. Once per second a 4-byte check lets a client detect drift. A full state and the input baseline travel on start, resume and repair. The server sends the final state to everyone. Earlier clients still receive full inputs and two-second checkpoints.
+
+Run `npm run bench:applebell` to compare per-player application bytes over 60 seconds for keyboard turns and continuous analog steering. The benchmark includes the final checkpoint and excludes initial room setup, WebSocket headers and transport overhead.
 
 The build uses the committed files under `baked/`. After exporting a new Blender hall, run `node design/applebell/build.mjs --bake` to refresh them and check the stand and till coordinates. Run `npm test` to verify frame timing, deterministic replay, checkout, roster handling and reconnect state.
 

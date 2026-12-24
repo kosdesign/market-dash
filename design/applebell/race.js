@@ -116,7 +116,7 @@ export function pilot(r,p) {
   return {x:Math.sin(angle)*pace,z:Math.cos(angle)*pace,dash:!avoiding && !bot.avoid && (strike||sprint)}
 }
 
-function drive(r,p,input){
+export function drive(r,p,input){
   for(const key of ['cooldown','hit','bump','shield'])if(p[key])p[key]--
   if(locked(p))return
   const len=Math.hypot(input.x,input.z)

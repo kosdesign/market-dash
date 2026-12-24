@@ -255,7 +255,8 @@ export function raceHud({cast,icons,powers,film,screenPoint}){
     }
     dash.disabled=!!(p.cooldown || p.frozen || p.stun || p.slow) || p.lane>=0 || mode!=='playing'
     dash.style.setProperty('--charge',p.cooldown?(1-p.cooldown/COOLDOWN)*100+'%':'0%')
-    dash.firstChild.textContent=p.frozen?'Frozen':p.stun?'Stunned':p.slow?'Slowed':p.lane>=0?'PAY zone':p.cooldown?(p.cooldown/HZ).toFixed(1)+' s':'» Dash'
+    const dashText=p.frozen?'Frozen':p.stun?'Stunned':p.slow?'Slowed':p.lane>=0?'PAY zone':p.cooldown?(p.cooldown/HZ).toFixed(1)+' s':'» Dash'
+    if(dash.firstChild.textContent!==dashText)dash.firstChild.textContent=dashText
     if(charging && !dash.disabled){animate(dash,bounce);sparkle(dash)}
     charging=!!p.cooldown || (charging && dash.disabled)
     const cues=$('#cue')

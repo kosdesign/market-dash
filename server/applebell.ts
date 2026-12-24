@@ -3,6 +3,7 @@ import { WebSocket } from 'ws';
 import { CHARACTER_PICK_MS } from '../shared/match-setup.ts';
 import { TICK_RATE } from '../shared/game.ts';
 import { countdownTicks, frameFor, networkRace, replay } from '../design/applebell/online/simulation.js';
+import { APPLE_SYNC, packFrame, checkDue, stateCheck } from '../design/applebell/online/wire.js';
 import type { Room, Player } from './simulation.ts';
 
 const connected=(p:Player)=>p.socket?.readyState===WebSocket.OPEN && !p.forfeited;
@@ -16,6 +17,9 @@ export class AppleMatch {
   drivers:Player[]=[];
   countdown=countdownTicks;
   began=0;
+  previous?:Uint8Array;
+  compact=new WeakSet<WebSocket>();
+  lastRepair=new WeakMap<WebSocket,number>();
   onlineTicks=new Map<number,number>();
 
   playtime(seat:number){return Math.round((this.onlineTicks.get(seat)??0)/TICK_RATE);}
@@ -86,8 +90,15 @@ export class AppleMatch {
     for(const p of online)this.snapshot(p.socket!);
   }
 
-  snapshot(ws:WebSocket){
-    send(ws,{type:'race',countdown:this.countdown,state:this.race});
+  snapshot(ws:WebSocket,repair=false){
+    const race=this.race!;
+    if(repair){
+      if(race.tick-(this.lastRepair.get(ws)??-60)<60)return;
+      this.lastRepair.set(ws,race.tick);
+    }
+    send(ws,{type:repair?'checkpoint':'race',countdown:this.countdown,state:race,
+      appleSync:this.compact.has(ws)?APPLE_SYNC:undefined,
+      base:this.compact.has(ws)&&this.previous?Array.from(this.previous):undefined});
   }
 
   advance(r:Room,now:number){
@@ -104,17 +115,21 @@ export class AppleMatch {
       }
       const bytes=frameFor(race,this.drivers);
       replay(race,bytes,undefined);
+      const packet=packFrame(bytes,this.previous,checkDue(race.tick)?stateCheck(race):undefined);
+      this.previous=bytes;
+      let checkpoint:string|undefined;
       for(const p of this.drivers){
         p.wantDash=false;
         const ws=p.socket;
         if(!ws||!connected(p))continue;
         this.onlineTicks.set(p.seat,(this.onlineTicks.get(p.seat)??0)+1);
         if(ws.bufferedAmount>65536){ws.terminate();continue;}
-        ws.send(bytes);
-      }
-      if(race.finished||race.tick%120===0){
-        const checkpoint=JSON.stringify({type:'checkpoint',state:race});
-        for(const p of this.drivers)if(connected(p))p.socket!.send(checkpoint);
+        const compact=this.compact.has(ws);
+        ws.send(compact?packet:bytes);
+        if(race.finished||(!compact && race.tick%120===0)){
+          checkpoint??=JSON.stringify({type:'checkpoint',state:race});
+          ws.send(checkpoint);
+        }
       }
     }
     if(!race.finished)return false;

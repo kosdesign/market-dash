@@ -186,7 +186,8 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio,i
       m.obj.scale.setScalar(1.08*size*(remaining<1 && !m.clock ? remaining : 1))
       if(m.clock){
         m.clock.classList.toggle('urgent',urgent)
-        m.clock.textContent='! '+Math.ceil(remaining)
+        const text='! '+Math.ceil(remaining)
+        if(m.clock.textContent!==text)m.clock.textContent=text
         project(m.clock,o.x,2.01,o.z)
         m.warning.visible=urgent || remaining<=3.5
         m.area.visible=urgent

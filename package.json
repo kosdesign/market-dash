@@ -8,6 +8,7 @@
     "check:art": "node --experimental-strip-types scripts/check-art.ts",
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "start": "node --experimental-strip-types server/index.ts",
+    "bench:applebell": "node --experimental-strip-types scripts/bench-applebell.ts",
     "bench:network": "node --experimental-strip-types scripts/bench-network.ts"
   },
   "dependencies": {

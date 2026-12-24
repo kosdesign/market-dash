@@ -1,3 +1,4 @@
+import { APPLE_SYNC } from '../design/applebell/online/wire.js';
 import { AppleMatch } from './applebell.ts';
 import { roomFrame, newStream } from './sync.ts';
 import { createServer } from 'node:http';
@@ -75,7 +76,7 @@ server.on('upgrade',(req,socket,head)=>{
     wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws));
   }catch{socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');}
 });
-type Peer = { room?:Room;player?:Player; busy:boolean; last:number; received:boolean; budget:number; window:number;
+type Peer = { appleSync?:boolean; room?:Room;player?:Player; busy:boolean; last:number; received:boolean; budget:number; window:number;
   stream:ReturnType<typeof newStream> };
 const peers=new Map<WebSocket,Peer>();
 function send(ws:WebSocket,data:unknown) {
@@ -99,6 +100,7 @@ function announceLobby(r:Room) {
     platform:!!r.platform,players:r.players.map(q=>({seat:q.seat,name:q.name,online:!!q.socket}))});
 }
 function attach(ws:WebSocket,peer:Peer,r:Room,p:Player){
+  if(peer.appleSync)r.apple?.compact.add(ws);
   const old=p.socket;
   p.socket=ws;p.expires=0;p.inputX=0;p.inputZ=0;p.wantDash=false;p.flags=1;p.seq=0;
   old?.close(4001,'Replaced');
@@ -247,7 +249,10 @@ async function handle(ws:WebSocket,peer:Peer,data:Buffer,isBinary:boolean) {
   }
   const msg=JSON.parse(data.toString()) as Record<string,unknown>;
   if(!msg||typeof msg!=='object')return;
-  if(msg.type==='resync' && peer.room?.apple)return;
+  if(msg.type==='resync' && peer.room?.apple){
+    if(peer.room.phase==='playing' && peer.player?.socket===ws)peer.room.apple.snapshot(ws,true);
+    return;
+  }
   if(msg.type==='resync'){peer.stream=newStream(peer.stream.compact);return;}
   if(msg.type==='leave'){ws.close(1000,'Left');return;}
   if(peer.room){
@@ -260,6 +265,7 @@ async function handle(ws:WebSocket,peer:Peer,data:Buffer,isBinary:boolean) {
     return;
   }
   peer.stream=newStream(msg.sync===SYNC_VERSION);
+  peer.appleSync=msg.appleSync===APPLE_SYNC;
   const apple=msg.game==='applebell';
   const name=typeof msg.name==='string'?msg.name.trim().slice(0,18):'';
   if(msg.type==='create'||msg.type==='practice'){

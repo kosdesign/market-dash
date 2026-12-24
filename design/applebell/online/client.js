@@ -1,4 +1,4 @@
-import { encodeInput } from '../../../shared/protocol.ts'
+import { APPLE_SYNC, inputStream, unpackFrame } from './wire.js'
 import { takeLaunchToken, sessionIdFromUrl, toPlatform } from '../../../src/naka-platform.ts'
 
 const $=s=>document.querySelector(s)
@@ -14,7 +14,7 @@ const storage={
 export function multiplayer({pool,preferences,begin,back,count,frame,correct}){
   const overlay=$('#online'),form=$('#connectForm'),party=$('#party')
   const platform=!!(session||token)
-  let ws,seat,room,resume,retry,deadline,attempt=0,sequence=0,last=0,playing=false,ended=false
+  let ws,seat,room,resume,retry,deadline,attempt=0,playing=false,ended=false
   const status=text=>$('#roomStatus').textContent=text
   const tell=msg=>{if(ws?.readyState===1)ws.send(JSON.stringify(msg))}
   function screen(title,view){
@@ -138,10 +138,22 @@ export function multiplayer({pool,preferences,begin,back,count,frame,correct}){
     const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')
     ws=socket
     socket.binaryType='arraybuffer'
-    socket.onopen=()=>{if(ws===socket)tell({...join,game:'applebell'})}
+    let base,repairAt=-Infinity
+    socket.onopen=()=>{if(ws===socket)tell({...join,game:'applebell',appleSync:APPLE_SYNC})}
     socket.onmessage=({data})=>{
       if(ws!==socket)return
-      if(typeof data!=='string')return frame(new Uint8Array(data))
+      if(typeof data!=='string'){
+        const bytes=new Uint8Array(data)
+        if(!base)return frame(bytes)
+        const packet=unpackFrame(bytes,base)
+        if(packet && frame(packet.frame,packet.check)){
+          base=packet.frame
+        }else if(performance.now()-repairAt>=1050){
+          repairAt=performance.now()
+          tell({type:'resync'})
+        }
+        return
+      }
       const msg=JSON.parse(data)
       switch(msg.type){
         case 'error': case 'setup-cancelled':return error(msg.message)
@@ -160,11 +172,14 @@ export function multiplayer({pool,preferences,begin,back,count,frame,correct}){
           $('#lobby').inert=false
           playing=true
           ended=false
+          encode=inputStream()
+          if(msg.appleSync===APPLE_SYNC)base=msg.base?Uint8Array.from(msg.base):new Uint8Array(4+2*msg.state.players.length)
           begin(msg.state,seat,msg.countdown)
           if(msg.state.finished)complete()
           return
         case 'count':return count(msg.left)
         case 'checkpoint':
+          if(msg.base)base=Uint8Array.from(msg.base)
           correct(msg.state)
           if(msg.state.finished)complete()
           return
@@ -185,14 +200,12 @@ export function multiplayer({pool,preferences,begin,back,count,frame,correct}){
     storage.save(null)
     if(platform)toPlatform({type:'ended'})
   }
+  let encode=inputStream()
   function input(x,z,dash){
     if(!playing||ended||ws?.readyState!==1||ws.bufferedAmount>8192)return false
-    const now=performance.now()
-    if(!dash && now-last<32)return false
-    last=now
-    const len=Math.max(1,Math.hypot(x,z))
-    ws.send(encodeInput(++sequence,0,x/len,z/len,dash,true))
-    return true
+    const packet=encode(x,z,dash,performance.now())
+    if(packet)ws.send(packet)
+    return !!packet
   }
   if(location.protocol!=='file:'){
     $('#friends').hidden=platform

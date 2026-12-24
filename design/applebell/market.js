@@ -1,3 +1,5 @@
+import { cartMotion } from './online/motion.js'
+import { stateCheck } from './online/wire.js'
 import { multiplayer } from './online/client.js'
 import { networkRace, replay, restore } from './online/simulation.js'
 import { raceHud } from './hud/view.js'
@@ -223,7 +225,8 @@ async function openShop() {
       shield.visible=p.shield>0
       shield.scale.setScalar(1+.04*Math.sin(p.shield*.3))
       label.classList.toggle('me',me)
-      title.textContent=me?'YOU':p.name||name
+      const caption=me?'YOU':p.name||name
+      if(title.textContent!==caption)title.textContent=caption
       bar.hidden=!p.parked
       if(p.parked)bar.style.setProperty('--progress',p.parked/PARK*100+'%')
       if(!label.hidden)project(label,p.x-.68*Math.sin(p.yaw),3.12+(cheer>0?.36:0)+(cast[p.id].labelLift||0),p.z-.68*Math.cos(p.yaw))
@@ -360,7 +363,10 @@ async function openShop() {
     dx=dz=0
     keys.clear()
     wantDash=false
+    if(network?.playing)network.input(0,0,false)
   }
+  const carts=cartMotion()
+  const steering={x:0,z:0,dash:false}
   let network,soloPick=0,liveMenu=false
   function reset(menu,testing=false,match=null){
     liveMenu=false
@@ -631,8 +637,11 @@ async function openShop() {
     if(e.code.startsWith('Arrow') || e.code==='Space')e.preventDefault()
     if(e.code==='Space' && !e.repeat && mode==='playing' && !dash.disabled)wantDash=true
     keys.add(e.code)
+    if(!e.repeat && mode==='playing' && network.playing)sendSteering()
   }
-  window.onkeyup=e=>keys.delete(e.code)
+  window.onkeyup=e=>{
+    if(keys.delete(e.code) && mode==='playing' && network.playing)sendSteering()
+  }
   dash.onpointerdown=e=>{e.preventDefault();if(mode==='playing' && !dash.disabled)wantDash=true}
   screen.onpointerdown=e=>{
     if(drag || !['playing','countdown'].includes(mode))return
@@ -652,7 +661,10 @@ async function openShop() {
     dz=d>6?z/d:0
     stick.firstElementChild.style.transform='translate('+dx*52+'%,'+dz*52+'%)'
   }
-  screen.onlostpointercapture=()=>{drag=null;dx=dz=0;stick.hidden=true}
+  screen.onlostpointercapture=()=>{
+    drag=null;dx=dz=0;stick.hidden=true
+    if(network.playing)sendSteering()
+  }
   const pressed=(a,b)=>Number(keys.has(a)||keys.has(b))
   function afterStep(){
     events()
@@ -664,12 +676,22 @@ async function openShop() {
     }
     if(race.duration-race.tick===10*HZ && race.tick>=noticeEnd)show('Last 10 seconds!',1.18)
   }
+  function readSteering(){
+    steering.x=dx+pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')
+    steering.z=dz+pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp')
+  }
+  function sendSteering(){
+    readSteering()
+    if(network.input(steering.x,steering.z,wantDash))wantDash=false
+  }
   function advance(dt) {
-    const x=dx+pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')
-    const z=dz+pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp')
     if(network.playing){
-      if(network.input(x,z,wantDash))wantDash=false
-    }else accumulator+=dt*HZ
+      steering.dash=wantDash
+      sendSteering()
+    }else{
+      readSteering()
+      accumulator+=dt*HZ
+    }
     while(accumulator>=1 && !race.finished){
       accumulator--
       if(countdown){
@@ -679,7 +701,7 @@ async function openShop() {
         continue
       }
       if(mode==='lab')lab.beforeTick(race)
-      tick(race,{x,z,dash:wantDash})
+      tick(race,{x:steering.x,z:steering.z,dash:wantDash})
       wantDash=false
       afterStep()
     }
@@ -757,12 +779,14 @@ async function openShop() {
     else if(mode!=='paused'){
       const menu=mode==='menu', local=race.players[selected]
       if(!menu)film.frame(race,mode==='lab'?3*HZ:countdown)
+      const visible=network.playing && mode==='playing'?carts.render(race,now,steering):race.players
       for(const p of race.players) {
         if(p.out)continue
         const me=p.id===selected
         const pose=menu?'Idle':cast[p.id].feel.pose(p,race)
-        cast[p.id].step(menu?{...p,...idle[p.id]}:p,pose,dt,me,!menu)
-        if(!menu)fx.follow(p,cast[p.id].color,pose,dt)
+        const model=menu?{...p,...idle[p.id]}:visible[p.id]
+        cast[p.id].step(model,pose,dt,me,!menu)
+        if(!menu)fx.follow(model,cast[p.id].color,pose,dt)
       }
       goods.forEach((g,i)=>{
         g.delay=(race.goods[i].ready-race.tick)/HZ
@@ -784,6 +808,7 @@ async function openShop() {
   reset(true)
   function reconcile(state){
     restore(race,state)
+    carts.accept(race,performance.now(),true)
     for(const [slot,prop] of slots){
       if(!race.players.some(p=>p.order.includes(slot))||slot.state!=='cart'){
         prop.removeFromParent()
@@ -810,10 +835,15 @@ async function openShop() {
     },
     count(left){
       countdown=left
+      if(!left)carts.accept(race,performance.now(),true)
       audio.count(left/HZ)
       if(!left)mode='playing'
     },
-    frame:bytes=>replay(race,bytes,afterStep),
+    frame(bytes,check){
+      if(!replay(race,bytes,afterStep))return false
+      carts.accept(race,performance.now())
+      return check===undefined||check===stateCheck(race)
+    },
     correct:reconcile
   })
   $('#loading').hidden=true
