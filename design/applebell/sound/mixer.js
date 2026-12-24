@@ -1,7 +1,27 @@
 import cues from './cues.json' with {type:'json'}
 
+// Keep a consistent lead voice. Pick a quiet second take of similar length
+// for each reaction so the two recordings finish together.
+const blends={
+  4:{lead:1,rate:.89,accent:{hello:0,happy:2,ouch:0,sad:3,panic:2}},
+  5:{lead:3,rate:1.12,accent:{hello:1,happy:2,ouch:2,sad:1,panic:1}}
+}
+export function voiceLayers(id,mood){
+  const blend=blends[id]
+  if(!blend)return [{key:id+mood,level:1,rate:1}]
+  const key=blend.lead+mood,accent=blend.accent[mood]+mood
+  const [,length,speed]=cues[key]
+  const [,otherLength,otherSpeed]=cues[accent]
+  const matchRate=otherLength*speed*blend.rate/(length*otherSpeed)
+  return [
+    {key,level:.82,rate:blend.rate},
+    {key:accent,level:.18,rate:Math.min(1.35,Math.max(.8,matchRate))}
+  ]
+}
+
 export function mixer(files,prefs){
-  let ctx,loading,ready=false,paused=false,theme,voice,duck,output
+  let ctx,loading,ready=false,paused=false,theme,duck,output
+  const voices=new Set()
   let pending=[]
   const channels={},loops={},active=new Set(),buffers={}
   function gain(to,level){
@@ -78,7 +98,7 @@ export function mixer(files,prefs){
       src.disconnect()
       stereo.disconnect()
       level.disconnect()
-      if(voice===node)voice=null
+      voices.delete(node)
     }
     if(loop){
       src.loop=true
@@ -101,15 +121,18 @@ export function mixer(files,prefs){
       if(loading)pending.push(()=>call(id,mood,volume,pan,delay))
       return
     }
-    stop(voice)
-    // Taro and Sunny share the existing Mochi and Miso voice banks.
-    const key=([0,1,2,3,0,3][id]??id)+mood
-    voice=start(key,'voices',volume,pan,1,delay)
-    const [,len,speed]=cues[key]
+    for(const node of voices)stop(node)
+    voices.clear()
+    let duration=0
+    for(const {key,level,rate} of voiceLayers(id,mood)){
+      voices.add(start(key,'voices',volume*level,pan,rate,delay))
+      const [,len,speed]=cues[key]
+      duration=Math.max(duration,len/(speed*rate))
+    }
     const g=duck.gain,now=ctx.currentTime
     g.cancelScheduledValues(now)
     g.setTargetAtTime(prefs.voices ? .65 : 1,now+delay,.04)
-    g.setTargetAtTime(1,now+delay+len/speed,.15)
+    g.setTargetAtTime(1,now+delay+duration,.15)
   }
   function music(name){
     if(!ready || theme?.name===name)return
@@ -137,7 +160,7 @@ export function mixer(files,prefs){
     pending=[]
     end()
     for(const node of active)stop(node)
-    voice=null
+    voices.clear()
     if(ready){
       duck.gain.cancelScheduledValues(ctx.currentTime)
       adjust(duck.gain,1)

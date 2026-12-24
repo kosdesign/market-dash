@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import cues from '../design/applebell/sound/cues.json' with {type:'json'}
+import { voiceLayers } from '../design/applebell/sound/mixer.js'
 import { director } from '../design/applebell/sound/director.js'
 import { prepare,cue,attacks } from '../design/applebell/impact/lab.js'
 import { createRace,tick,HZ } from '../design/applebell/race.js'
@@ -19,9 +20,15 @@ test('offline audio has three bundled MP3 files and five calls for each shopper'
     assert.ok(data.length>50000)
     assert.equal(data.subarray(0,3).toString(),'ID3')
   }
-  for(let i=0;i<4;i++)for(const mood of ['hello','happy','ouch','sad','panic']){
-    const [start,duration,speed]=cues[i+mood]
-    assert.ok(start>0 && duration>0 && speed>0)
+  for(let i=0;i<6;i++)for(const mood of ['hello','happy','ouch','sad','panic']){
+    const layers=voiceLayers(i,mood)
+    assert.equal(new Set(layers.map(l=>l.key)).size,i<4?1:2)
+    assert.equal(layers.reduce((sum,l)=>sum+l.level,0),1)
+    for(const {key,rate,level} of layers){
+      assert.ok(key.endsWith(mood) && rate>0 && level>0)
+      const [start,duration,speed]=cues[key]
+      assert.ok(start>0 && duration>0 && speed>0)
+    }
   }
 })
 
