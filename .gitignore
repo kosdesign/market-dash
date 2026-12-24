@@ -5,3 +5,6 @@ data/
 
 # Blender save backups
 *.blend1
+
+# Offline Blender camera study
+/output/crossroads/
