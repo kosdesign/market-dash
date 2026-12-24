@@ -4,11 +4,11 @@ import { roomFrame, newStream } from './sync.ts';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { mkdir, stat } from 'node:fs/promises';
-import { resolve, sep, extname } from 'node:path';
+import { dirname, resolve, sep, extname } from 'node:path';
 import fs from 'node:fs';
 import { randomBytes, randomInt } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
-import { createNakaPlatform, fileResultStore } from './naka-platform.ts';
+import { createNakaPlatform, fileResultStore, launchSeat, profilePhoto } from './naka-platform.ts';
 import { ARENAS, MATCH_TICKS, TICK_RATE, stageId } from '../shared/game.ts';
 import { CHARACTERS } from '../shared/characters.ts';
 import { CHARACTER_PICK_MS, PARTY_JOIN_MS, STAGE_REVEAL_MS, STAGE_VOTE_MS, isMatchStage, leadingStages } from '../shared/match-setup.ts';
@@ -26,8 +26,9 @@ const apiUrl = process.env.NAKA_API_URL;
 const serverKey = process.env.NAKA_SERVER_KEY;
 if(nakaMode && (!apiUrl || !serverKey))throw new Error('Set NAKA_API_URL and NAKA_SERVER_KEY.');
 const results = resolve(process.env.DATA_DIR || (nakaMode ? '/data' : './data'));
-if(nakaMode)await mkdir(results,{recursive:true});
-const store=fileResultStore(resolve(results,'pending-results.json'),fs);
+const pending=resolve(process.env.NAKA_PENDING_FILE || resolve(results,'pending-results.json'));
+if(nakaMode)await mkdir(dirname(pending),{recursive:true});
+const store=fileResultStore(pending,fs);
 const naka=nakaMode&&apiUrl&&serverKey?createNakaPlatform({apiUrl,serverKey,store}):undefined;
 const slug=process.env.NAKA_GAME_SLUG||'market-dash';
 const publicOrigin=process.env.PUBLIC_URL?new URL(process.env.PUBLIC_URL).origin:undefined;
@@ -284,13 +285,10 @@ async function handle(ws:WebSocket,peer:Peer,data:Buffer,isBinary:boolean) {
     if(!naka||typeof msg.token!=='string'||typeof msg.session!=='string')throw Error('Naka Lite rooms are not configured.');
     const identity=await naka.identify(msg.token);
     if(ws.readyState!==WebSocket.OPEN)return;
+    const seat=launchSeat(identity,msg.session,slug);
+    if(seat<0)throw Error('This Naka Lite room is unavailable.');
     const {session,player}=identity;
-    const roster=session?.roster;
-    if(session?.sessionId!==msg.session || !session.sessionId || session.status!=='launching' ||
-      session.game?.slug!==slug || !Array.isArray(roster) || roster.length<2 || roster.length>6 ||
-      roster.some(entry=>typeof entry?.userId!=='string'||!entry.userId) ||
-      new Set(roster.map(entry=>entry.userId)).size!==roster.length ||
-      !roster.some(entry=>entry.userId===player?.userId))throw Error('This Naka Lite room is unavailable.');
+    const roster=session.roster;
     if((await store.all()).some(job=>job.id===session.sessionId))throw Error('This match has ended.');
     if(ws.readyState!==WebSocket.OPEN)return;
     let r=[...rooms.values()].find(room=>room.platform?.sessionId===session.sessionId);
@@ -306,8 +304,9 @@ async function handle(ws:WebSocket,peer:Peer,data:Buffer,isBinary:boolean) {
     if(apple!==!!r.apple)throw Error('Party version mismatch. Reopen the game.');
     if(roster.length!==r.players.length || roster.some((entry,i)=>entry.userId!==r!.players[i].userId))
       throw Error('The party roster changed. Please relaunch.');
-    const p=r.players.find(entry=>entry.userId===player.userId&&!entry.forfeited);
-    if(!p)throw Error('The rejoin window has expired.');
+    const p=r.players[seat];
+    if(p.forfeited)throw Error('The rejoin window has expired.');
+    if(r.apple)p.photo=profilePhoto(player.avatar)??profilePhoto(roster[seat].avatar);
     p.token=randomBytes(18).toString('base64url');
     attach(ws,peer,r,p);
     advanceSetup(r,Date.now());

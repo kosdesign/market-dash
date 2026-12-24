@@ -40,7 +40,7 @@ export class AppleMatch {
     for(const p of r.players)if(!connected(p)||p===host)this.ready.delete(p);
     const msg={type:'party',room:r.id,host:host?.seat,seconds:this.seconds,
       platform:!!r.platform,phase:r.platform?.phase,remaining:r.platform?Math.max(0,r.platform.deadline-Date.now()):0,
-      players:r.players.filter(p=>!p.forfeited).map(p=>({seat:p.seat,name:p.name,avatar:p.character,online:connected(p),ready:this.ready.has(p)}))};
+      players:r.players.filter(p=>!p.forfeited).map(p=>({seat:p.seat,name:p.name,photo:p.photo,avatar:p.character,online:connected(p),ready:this.ready.has(p)}))};
     for(const p of r.players)if(connected(p))send(p.socket!,msg);
   }
 

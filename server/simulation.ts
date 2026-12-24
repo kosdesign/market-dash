@@ -16,7 +16,7 @@ const KNOCKBACK_TICKS = 11;
 const KNOCKBACK_SPEED = 18;
 
 export type Player = Driver & {
-  seat:number; name:string; character?:number; stageVote?:StageId; token:string; userId?:string; socket?:WebSocket; expires:number;
+  seat:number; name:string; character?:number; stageVote?:StageId; token:string; userId?:string; photo?:string; socket?:WebSocket; expires:number;
   inputX:number; inputZ:number; lastInput:number; seq:number; wantDash:boolean; dashEnd:number; hit:boolean;
   impactEnd:number; impactDirection:number; landedEnd:number; knockbackEnd:number;
   speedUntil:number; powerShieldUntil:number; lastPowerId:number; lastPowerKind:PowerKind; powerBlocked:boolean;

@@ -144,6 +144,15 @@ export function multiplayer({pool,preview,signal,preferences,begin,back,count,fr
       const tag=document.createElement('div')
       tag.style.setProperty('--tone',pool[i].color)
       if(player){
+        if(platform && player.photo){
+          const photo=new Image()
+          photo.alt=''
+          photo.referrerPolicy='no-referrer'
+          photo.className='partyPhoto'
+          photo.onerror=()=>photo.remove()
+          photo.src=player.photo
+          tag.append(photo)
+        }
         const name=document.createElement('b')
         name.textContent=player.name
         const role=document.createElement('small')
@@ -183,7 +192,9 @@ export function multiplayer({pool,preview,signal,preferences,begin,back,count,fr
   function connect(join){
     screen(attempt?'Reconnecting…':'Opening the market…')
     status(attempt?'Holding your seat.':'Connecting to your room.')
-    const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')
+    const endpoint=new URL('./ws',location.href)
+    endpoint.protocol=location.protocol==='https:'?'wss:':'ws:'
+    const socket=new WebSocket(endpoint)
     ws=socket
     socket.binaryType='arraybuffer'
     let base,watch

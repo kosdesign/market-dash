@@ -31,6 +31,22 @@ export interface Identity {
   session: PlatformSession;
 }
 
+// A platform identity belongs to one specific launch, game and seat.
+export function launchSeat(identity: Identity, requested: string, slug: string) {
+  const session=identity?.session,roster=session?.roster;
+  if(!requested || session?.sessionId!==requested || session.status!=='launching' ||
+    session.game?.slug!==slug || !Array.isArray(roster) || roster.length<2 || roster.length>6 ||
+    roster.some(entry=>typeof entry?.userId!=='string'||!entry.userId) ||
+    new Set(roster.map(entry=>entry.userId)).size!==roster.length)return -1;
+  return roster.findIndex(entry=>entry.userId===identity.player?.userId);
+}
+
+export function profilePhoto(value: unknown) {
+  if(typeof value!=='string' || value.length>2048 || !URL.canParse(value))return;
+  const url=new URL(value);
+  if(url.protocol==='https:' && !url.username && !url.password)return url.href;
+}
+
 export interface RankedPlayer {
   userId: string;
   /** Whole number from 1. Players who tie share a rank (1, 2, 2, 4). */
@@ -172,7 +188,7 @@ export function createNakaPlatform(opts: NakaPlatformOptions) {
       throw fail('unreachable', 0);
     }
     if (r.status === 200 && r.json?.data) return r.json.data as Identity;
-    log(`[naka] identify answered ${r.status}: ${r.json?.message ?? '(no message)'}`);
+    log(`[naka] identify answered ${r.status}`);
     if (r.status === 401) throw fail(/server key/i.test(String(r.json?.message ?? '')) ? 'bad_key' : 'invalid_token', 401);
     if (r.status === 403) throw fail('not_in_match', 403);
     if (r.status === 409) throw fail('match_over', 409);
@@ -231,7 +247,7 @@ export function createNakaPlatform(opts: NakaPlatformOptions) {
       throw fail('unreachable', 0);
     }
     if (r.status === 200) return { delivered: true, queued: false, replayed: !!r.json?.data?.replayed, payouts: r.json?.data?.payouts };
-    log(`[naka] result of ${sessionId} answered ${r.status}: ${r.json?.message ?? '(no message)'}`);
+    log(`[naka] result answered ${r.status}`);
     if (r.status === 401) throw fail('bad_key', 401);
     if (RETRYABLE(r.status)) throw fail('server', r.status);
     throw new NakaPlatformError('rejected', r.status, `${PLAYER_TEXT.rejected} ${r.json?.message ?? ''}`.trim());
@@ -300,15 +316,21 @@ export function rankByValue(entries: { userId: string; value: number }[], higher
 }
 
 /** A store that keeps undelivered results in a JSON file (Node). Fine for one server; use a database for several. */
-export function fileResultStore(path: string, fs: { readFileSync(p: string, enc: 'utf8'): string; writeFileSync(p: string, data: string): void }): ResultStore {
+export function fileResultStore(path: string, fs: typeof import('node:fs')): ResultStore {
   const read = (): PendingResult[] => {
     try {
-      return JSON.parse(fs.readFileSync(path, 'utf8')) as PendingResult[];
-    } catch {
-      return [];
+      const jobs=JSON.parse(fs.readFileSync(path,'utf8'));
+      if(!Array.isArray(jobs))throw Error('Invalid Naka result queue');
+      return jobs;
+    } catch (e) {
+      if((e as NodeJS.ErrnoException).code==='ENOENT')return [];
+      throw e;
     }
   };
-  const write = (jobs: PendingResult[]) => fs.writeFileSync(path, JSON.stringify(jobs));
+  const write = (jobs: PendingResult[]) => {
+    fs.writeFileSync(path+'.tmp',JSON.stringify(jobs),{mode:0o600,flush:true});
+    fs.renameSync(path+'.tmp',path);
+  };
   return {
     put: async (job) => write([...read().filter((j) => j.id !== job.id), job]),
     all: async () => read(),
