@@ -1,3 +1,4 @@
+import { delivery } from './performance.js'
 import { APPLE_SYNC, inputStream, unpackFrame } from './wire.js'
 import { takeLaunchToken, sessionIdFromUrl, toPlatform } from '../../../src/naka-platform.ts'
 
@@ -185,20 +186,34 @@ export function multiplayer({pool,preview,signal,preferences,begin,back,count,fr
     const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')
     ws=socket
     socket.binaryType='arraybuffer'
-    let base,repairAt=-Infinity
+    let base,watch
+    const stream=delivery()
+    function monitor(){
+      clearInterval(watch)
+      stream.resume(performance.now())
+      watch=setInterval(()=>{
+        if(ws!==socket||ended){clearInterval(watch);return}
+        if(!document.hidden && stream.stalled(performance.now())){
+          // Do not wait for the TCP close handshake on a dead mobile link.
+          socket.close(4000,'No race updates')
+          reconnect()
+        }
+      },1000)
+    }
     socket.onopen=()=>{if(ws===socket)tell({...join,game:'applebell',appleSync:APPLE_SYNC})}
     socket.onmessage=({data})=>{
       if(ws!==socket)return
       if(typeof data!=='string'){
         const bytes=new Uint8Array(data)
         if(!base)return frame(bytes)
-        const packet=unpackFrame(bytes,base)
-        if(packet && frame(packet.frame,packet.check)){
-          base=packet.frame
-        }else if(performance.now()-repairAt>=1050){
-          repairAt=performance.now()
-          tell({type:'resync'})
+        const now=performance.now()
+        let action=stream.packet(now)
+        if(action==='play'){
+          const packet=unpackFrame(bytes,base)
+          if(packet && frame(packet.frame,packet.check))base=packet.frame
+          else action=stream.repair(now)
         }
+        if(action==='resync')tell({type:'resync'})
         return
       }
       const msg=JSON.parse(data)
@@ -230,6 +245,7 @@ export function multiplayer({pool,preview,signal,preferences,begin,back,count,fr
           social=!!msg.social
           voted=false
           if(msg.appleSync===APPLE_SYNC)base=msg.base?Uint8Array.from(msg.base):new Uint8Array(4+2*msg.state.players.length)
+          monitor()
           begin(msg.state,seat,msg.countdown)
           if(msg.state.finished)complete()
           return
@@ -237,15 +253,18 @@ export function multiplayer({pool,preview,signal,preferences,begin,back,count,fr
           if(playing&&!ended)signal(msg)
           return
         case 'votes':return votes(msg.seats,msg.total)
-        case 'count':return count(msg.left)
+        case 'count':stream.resume(performance.now());return count(msg.left)
         case 'checkpoint':
+          stream.resume(performance.now())
           if(msg.base)base=Uint8Array.from(msg.base)
           correct(msg.state)
           if(msg.state.finished)complete()
           return
       }
     }
-    socket.onclose=e=>{
+    socket.onclose=reconnect
+    function reconnect(e){
+      clearInterval(watch)
       if(ws!==socket)return
       if(ended){
         if(!platform && social){
@@ -255,8 +274,9 @@ export function multiplayer({pool,preview,signal,preferences,begin,back,count,fr
         }
         return
       }
-      if(e.code===4001)return error('This seat is open on another device.')
+      if(e?.code===4001)return error('This seat is open on another device.')
       if(!resume || ++attempt>12)return error('Connection lost. Please try again.')
+      ws=null
       screen('Reconnecting…')
       status('Holding your seat.')
       retry=setTimeout(()=>connect(resume),Math.min(2000,attempt*350))

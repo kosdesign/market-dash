@@ -149,3 +149,74 @@ test('irregular network frames still interpolate on 60 and 120 Hz displays, with
     assert(Math.abs(r.players[1].z-late[1].z)<.09)
   }
 })
+
+test('a six-seat remote cart keeps moving through ordered bursts without exceeding the delay budget',async()=>{
+  const {measure}=await import('../scripts/bench-applebell-jitter.ts')
+  for(const fps of [30,60,120]){
+    const lan=measure([3,5,4,6],fps)
+    assert.ok(lan.meanLagMs<60)
+    const mobile=measure([24,33,58,39,22,25,105,31,27,22,47,29,39,112,43,22],fps)
+    const burst=measure([50,54,50,53,61,57,51,54,50,56,64,178,59,58,57,56,51,53,52,54],fps)
+    for(const run of [lan,mobile,burst]){
+      assert.equal(run.rewinds,0)
+      assert.ok(run.still<fps*.12)
+      assert.ok(run.peak<=1.17)
+      assert.ok(run.meanLagMs<210)
+    }
+  }
+})
+
+test('resync skips a stale backlog, limits requests and resumes on an authoritative state',async()=>{
+  const {delivery}=await import('../design/applebell/online/performance.js')
+  const d=delivery()
+  d.resume(100)
+  assert.equal(d.packet(135),'play')
+  assert.equal(d.packet(900),'resync')
+  for(let i=901;i<990;i++)assert.equal(d.packet(i),'skip')
+  assert.equal(d.packet(2000),'resync')
+  d.resume(2030)
+  assert.equal(d.packet(2040),'play')
+  assert.equal(d.repair(2070),'resync')
+  assert.equal(d.stalled(8000),true)
+  d.resume(8100)
+  assert.equal(d.stalled(8100),false)
+})
+
+test('render budget lowers resolution on sustained slow frames and recovers gradually',async()=>{
+  const {pixelBudget}=await import('../design/applebell/online/performance.js')
+  const b=pixelBudget(),mobile=()=>b.ratio(844,390,3)
+  assert.equal(mobile(),1.6)
+  assert.ok(b.ratio(3840,2160,2)<.51)
+  for(let i=0;i<50;i++)b.sample(1/30)
+  assert.ok(mobile()<1.6)
+  for(let i=0;i<300;i++)b.sample(1/60)
+  assert.ok(mobile()<1.6)
+  for(let i=0;i<320;i++)b.sample(1/60)
+  assert.equal(mobile(),1.6)
+})
+
+test('tiny touch drift is coalesced, but dash and release go through immediately',()=>{
+  const send=inputStream()
+  assert.ok(send(1,0,false,0))
+  assert.equal(send(1,.012,false,40),undefined)
+  assert.ok(send(1,.012,true,41))
+  assert.ok(send(0,0,false,42))
+})
+
+test('impacts suppress local prediction and remote freeze overrides interpolation',()=>{
+  const r=networkRace(roster,60,12)
+  r.human=0
+  const motion=cartMotion()
+  const [local,other]=r.players
+  local.bump=18
+  motion.accept(r,0,true)
+  other.z-=.2
+  other.frozen=60
+  r.tick=2
+  motion.accept(r,34)
+  const before=JSON.stringify(r)
+  const shown=motion.render(r,35,forward)
+  assert.equal(shown[0].z,local.z)
+  assert.equal(shown[1].z,other.z)
+  assert.equal(JSON.stringify(r),before)
+})

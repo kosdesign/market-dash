@@ -1,4 +1,5 @@
 // Build a single offline file so the new market can be reviewed without a server.
+import { gameModel } from './optimize.mjs'
 import {stock, pads} from './online/simulation.js'
 import sharp from 'sharp'
 import { build } from 'vite'
@@ -7,7 +8,8 @@ import { gzipSync, gunzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 const local = path => fileURLToPath(new URL(path, import.meta.url))
 const out = '../../output/applebell/'
-const asset = path => gzipSync(readFileSync(local(path)), {level: 9}).toString('base64')
+const pack = data => gzipSync(gameModel(data), {level: 9}).toString('base64')
+const asset = path => pack(readFileSync(local(path)))
 const result = await build({
   configFile: false,
   build: {write: false, target:'es2022', minify: 'esbuild',
@@ -33,7 +35,7 @@ const page = readFileSync(local('market.html'),'utf8').replace('HALL_IMAGE', hal
   .replace('/* ROOM_STYLES */',readFileSync(local('online/style.css'),'utf8'))
   .replace('OUTFIT_FONT', font.toString('base64'))
 const license = readFileSync(local('../../node_modules/three/LICENSE'),'utf8')
-const models = [market.toString('base64'), asset('../mochi-mint/animated/Mochi.glb'),
+const models = [pack(glb), asset('../mochi-mint/animated/Mochi.glb'),
   asset('../friends/Pip.glb'), asset('../friends/Boba.glb'), asset('../friends/Miso.glb'), asset('powers/Powers.glb'), asset('impact/Impact.glb'),
   asset('../friends/Taro.glb'), asset('../friends/Sunny.glb')]
 const sound = Object.fromEntries(['Applebell','FinalDash','Calls'].map(name =>

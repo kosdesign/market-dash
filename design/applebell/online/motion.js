@@ -16,12 +16,13 @@ function pose(p){return {x:p.x,z:p.z,yaw:p.yaw}}
 // The local preview only drives a disposable cart against the static floor.
 // Pickups, dash acceptance, impacts, timers and scoring stay on confirmed ticks.
 function preview(r,p,input,steps,out){
-  if(p.hit||p.frozen||p.stun||p.out)return
+  // Do not steer through a just-confirmed impact or preview an unconfirmed dash.
+  if(p.hit||p.bump>=14||p.frozen||p.stun||p.out)return
   const scratch={pads:r.pads,events:[]}
   const next={...p}
   for(let i=0;i<steps;i++){
     const before=pose(next)
-    drive(scratch,next,input)
+    drive(scratch,next,input.dash?{x:input.x,z:input.z}:input)
     if(next.dash)next.dash--
     if(i+1>=steps){
       blend(out,before,next,steps-i)
@@ -32,20 +33,32 @@ function preview(r,p,input,steps,out){
 }
 
 // Keep the display clock running between packets. One network frame covers
-// two physics ticks. Delay remote carts by 50 ms to absorb uneven delivery.
+// two physics ticks. Keep a separate playback time for remote carts so a
+// burst of late frames cannot slow steering on the local device.
 // Limit prediction when the connection stalls, and discard old samples on resume.
 export function cartMotion(){
   let history=[],display=[],clock=0,arrived=0,last=0
+  let origin=0,margin=3,remote=0
   function accept(r,now,reset=false){
+    const stamp=now*HZ/1000-r.tick
     if(reset||!history.length||r.tick<=history.at(-1).tick||now-arrived>220){
       history=[]
+      origin=stamp
+      margin=3
+      remote=r.tick-margin
       display=r.players.map(p=>({...p}))
       clock=r.tick
       last=now
+    }else{
+      // Fastest recent arrival estimates the clock offset. Absorb bursts
+      // quickly, then return to the LAN delay gradually as delivery settles.
+      const elapsed=Math.max(0,now-arrived)/1000
+      origin=Math.min(stamp,origin+elapsed*.28)
+      margin=clamp(Math.max(margin-elapsed*.85,stamp-origin+2),3,10)
     }
     arrived=now
     history.push({tick:r.tick,poses:r.players.map(pose)})
-    if(history.length>6)history.shift()
+    if(history.length>12)history.shift()
   }
   function render(r,now,input){
     if(!history.length)accept(r,now,true)
@@ -56,7 +69,12 @@ export function cartMotion(){
     // Slew small timing errors instead of restarting a tween on every packet.
     clock+=clamp((target-clock)*.09,-dt*5,dt*5)
     clock=clamp(clock,r.tick-1.5,r.tick+4)
-    const at=clock-3
+    const ideal=now*HZ/1000-origin-margin
+    const step=dt*HZ
+    const error=ideal-(remote+step)
+    remote=clamp(remote+step+clamp(error*dt*5,-step*.18,step*.16),
+      history[0].tick,r.tick+1)
+    const at=remote
     const right=history.findIndex(s=>s.tick>=at)
     const b=right<0?history.at(-1):history[right]
     const a=right>0?history[right-1]:b
@@ -70,9 +88,9 @@ export function cartMotion(){
         if(!p.hit&&!p.frozen&&!p.stun&&!p.out && Math.hypot(out.x-prior.x,out.z-prior.z)<1.25){
           blend(out,prior,out,1-Math.exp(-dt*61))
         }
-      }else{
+      }else if(!p.frozen&&!p.stun){
         blend(out,a.poses[p.id],b.poses[p.id],t)
-        if(at>b.tick&&!p.hit&&!p.frozen&&!p.stun){
+        if(at>b.tick&&!p.hit&&p.bump<14){
           const ahead=Math.min(1,at-b.tick)/HZ
           out.x+=p.vx*ahead
           out.z+=p.vz*ahead

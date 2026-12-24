@@ -29,11 +29,27 @@ For a live release, check a real party launch, one refresh during the match, all
 
 ### Simulation and assets
 
-The [server](../../server/applebell.ts) owns movement, collisions, pickup priority, power-ups and checkout. [Input replay](online/simulation.js) uses two 60 Hz physics steps per server frame. The [display clock](online/motion.js) interpolates remote carts about 50 ms behind the simulation. Your cart previews steering and braking against the static floor for at most five physics ticks. Only confirmed steps trigger interactions and points.
+The [server](../../server/applebell.ts) owns movement, collisions, pickup priority, power-ups and checkout. [Input replay](online/simulation.js) uses two 60 Hz physics steps per server frame. The [display clock](online/motion.js) interpolates remote carts with a 50 ms buffer on stable links. The remote buffer can grow to 167 ms during bursts, then shrinks gradually. Local steering uses its own clock. Your cart previews steering and braking against the static floor for at most five physics ticks. Only confirmed steps trigger interactions and points.
 
 [Protocol v2](online/wire.js) sends 5-byte inputs on changes, with a refresh every 180 ms while moving. Releasing the controls sends a stop. Idle carts send no movement packets. A 30 Hz server frame starts with a 2-byte tick and a 1-byte mask, followed by optional dash and forfeit masks and two axis bytes per changed cart. Once per second a 4-byte check lets a client detect drift. A full state and the input baseline travel on start, resume and repair. The server sends the final state to everyone. Earlier clients still receive full inputs and two-second checkpoints.
 
 Run `npm run bench:applebell` to compare per-player application bytes over 60 seconds for keyboard turns and continuous analog steering. The benchmark includes the final checkpoint and excludes initial room setup, WebSocket headers and transport overhead.
+
+### Phase 6.3 performance checks
+
+Run `npm run bench:jitter` for a repeatable six-seat constant-speed simulation at 30, 60 and 120 Hz. The benchmark delays inbound frames while preserving WebSocket order. It measures a remote cart over 15 seconds after one second of warmup. At 60 Hz the measured results compared with commit `6fc1853` were
+
+| Simulated inbound delays | Stationary frames before → after | Mean position delay before → after |
+| --- | ---: | ---: |
+| 3–6 ms | 0 → 0 | 54 → 53 ms |
+| 22–112 ms | 57 → 0 | 103 → 142 ms |
+| 50–178 ms | 92 → 1 | 124 → 196 ms |
+
+A gap over 550 ms in compact race updates triggers a checkpoint request on delivery. The client ignores stale frames until the snapshot arrives. A visible page without race updates for over 5.5 seconds tries to reconnect using its seat token. Tiny changes in touch direction are coalesced for up to 100 ms. Stops and dash edges bypass this filter.
+
+[Render scaling](online/performance.js) caps the WebGL buffer at 2.1 million pixels. Sustained frame rates below 46 FPS reduce resolution in steps. Six consecutive 1.5-second windows above 55 FPS restore one step. HTML controls stay at native resolution. [Build-time simplification](optimize.mjs) keeps morph targets and painted boundaries intact. The eight targeted meshes dropped from 367,184 to 175,686 triangles. The Blender and source GLB files are unchanged.
+
+Chromium checks on one computer included six game tabs, a mid-round refresh, and a touch-enabled 844 × 390 viewport at DPR 3 with five WebSocket drivers. Suppressing 25 inbound frames triggered one repair. A sustained interruption triggered one resume. These checks do not measure mobile GPU performance or real cellular links. For device validation, run a four-minute race on six physical devices, switch networks mid-turn, trigger power-ups near checkout and confirm that all six clients show the same final standings.
 
 The build uses the committed files under `baked/`. After exporting a new Blender hall, run `node design/applebell/build.mjs --bake` to refresh them and check the stand and till coordinates. Run `npm test` to verify frame timing, deterministic replay, checkout, roster handling and reconnect state.
 

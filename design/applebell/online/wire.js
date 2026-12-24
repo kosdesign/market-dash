@@ -80,6 +80,9 @@ export function inputStream(){
       if(!changed && (!moving||now-last<180))return
       // Reserve space for immediate stop edges under the server's 70 msg/s cap.
       if(changed && moving && now-lastMove<32)return
+      // Filter tiny finger tremors without delaying starts, stops or dash.
+      if(moving && (previousX||previousZ) && now-last<100 &&
+        Math.abs(qx-previousX)+Math.abs(qz-previousZ)<=3)return
     }
     last=now
     if(moving)lastMove=now

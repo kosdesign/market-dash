@@ -9,6 +9,7 @@
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "start": "node --experimental-strip-types server/index.ts",
     "bench:applebell": "node --experimental-strip-types scripts/bench-applebell.ts",
+    "bench:jitter": "node --experimental-strip-types scripts/bench-applebell-jitter.ts",
     "bench:network": "node --experimental-strip-types scripts/bench-network.ts"
   },
   "dependencies": {
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@types/three": "0.173.0",
     "@types/ws": "8.18.2",
+    "meshoptimizer": "0.18.1",
     "sharp": "0.33.5",
     "typescript": "5.9.3",
     "vite": "7.3.7"

@@ -1,3 +1,4 @@
+import { pixelBudget } from './online/performance.js'
 import { podium } from './online/podium.js'
 import { social } from './online/social.js'
 import { storefront } from './online/storefront.js'
@@ -31,14 +32,20 @@ async function load(data) {
 const clamp = T.MathUtils.clamp
 async function openShop() {
   const [{scene, animations:marketClips}, mochi, pip, boba, miso, powerGLB, impactGLB, taro, sunny] = await Promise.all(models.map(load))
+  models.length=0
   const film=cameraFeel(view,$('#hud'),$('#cameraMotion'),matchMedia('(prefers-reduced-motion: reduce)'))
   const renderer = new T.WebGLRenderer({alpha:true, antialias:true})
-  renderer.setPixelRatio(Math.min(1.6, devicePixelRatio))
+  const budget=pixelBudget()
+  // Portrait renders have their own fixed size, independent of screen DPR.
   renderer.toneMapping = T.NeutralToneMapping
   view.append(renderer.domElement)
   function resize(){
     const parent=renderer.domElement.parentElement
-    renderer.setSize(parent.clientWidth,parent.clientHeight)
+    const w=parent.clientWidth,h=parent.clientHeight
+    if(!w||!h)return
+    renderer.setDrawingBufferSize(w,h,budget.ratio(w,h,devicePixelRatio))
+    renderer.domElement.style.width=w+'px'
+    renderer.domElement.style.height=h+'px'
   }
   const observer=new ResizeObserver(resize)
   observer.observe(view)
@@ -233,7 +240,7 @@ async function openShop() {
   const room=showRoom(studio,pool,shadow)
   const fx=effects(scene)
   $('#reactionsBtn img').src=cast[3].portraits.Full
-  renderer.setSize(view.clientWidth,view.clientHeight)
+  resize()
   const idle=[
     {x:9.35,z:14.37,yaw:.56},{x:18.75,z:8.96,yaw:-.79},
     {x:19.64,z:14.21,yaw:-.62},{x:8.55,z:8.86,yaw:.56},
@@ -761,6 +768,7 @@ async function openShop() {
   function frame(now) {
     let dt=clamp((now-last)/1000,0,.25)
     last=now
+    if(mode==='playing' && !document.hidden && budget.sample(dt))resize()
     if(shop?.render(renderer,dt)){
       $('#hud').hidden=true
       requestAnimationFrame(frame)
