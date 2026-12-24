@@ -6,7 +6,8 @@ from mathutils import Vector as V, Euler, Matrix as M
 assert bpy.app.background and Path(bpy.data.filepath).name=='mochi-mint.blend'
 
 who=sys.argv[-1]
-cartName,hat,back={'Pip':('Tangerine','Tuft','Tail'),'Boba':('Sky','Goggles','Scarf'),'Miso':('Berry','Bow','Pom')}[who]
+cartName,hat,back={'Pip':('Tangerine','Tuft','Tail'),'Boba':('Sky','Goggles','Scarf'),'Miso':('Berry','Bow','Pom'),
+ 'Taro':('Grape','Tuft','Tail'),'Sunny':('Honey','Tuft','Tail')}[who]
 out=Path(bpy.data.filepath).parents[1]/'friends'
 out.mkdir(exist_ok=True)
 scene=bpy.context.scene
@@ -211,7 +212,10 @@ def pipe(pts,r,k,N=8,close=False):
 
 # Candy enamel. Preserve axles and cocoa rubber.
 pip,boba,miso=(who==name for name in ('Pip','Boba','Miso'))
+taro,sunny=who=='Taro',who=='Sunny'
 accent,shade,light,ink={
+ 'Taro':('AD70F4','7940CC','E2BFFF','512081'),
+ 'Sunny':('FFBD18','E6870B','FFEB83','A44F10'),
  'Pip':('FF8826','DA521A','FFCC60','973717'),
  'Boba':('529DF9','2861C6','9DE3FF','21448F'),
  'Miso':('FF6799','D5376C','FFC3CF','982849')
@@ -229,6 +233,8 @@ fur='F96B26' if pip else blue if boba else 'FFB3BA'
 paw=brown if pip else blue if boba else 'FFDDCA'
 belly='FFE4BD' if pip else 'FFF5DC' if boba else 'F75780'
 denim='41619D'
+if taro:fur,paw,belly='A599BB','473855','7E53B8'
+if sunny:fur,paw,belly='FFA03B',cream,'FFC026'
 use('Head')
 B=M.Translation(headCenter)
 def cheek(a,t):
@@ -243,7 +249,15 @@ def facepaint(pt):
     x=abs(x)
     color=rgb(fur)
     if y>0:return color
-    if boba:
+    if taro:
+        mask=((x-.268)/.238)**2+((z+.009+.22*(x-.24))/.178)**2
+        color=tint(color,rgb('594866'),.5+(1-mask)*5)
+        color=tint(color,rgb(cream),.5+(1-(x/.31)**2-((z+.199)/.137)**2)*4)
+    elif sunny:
+        stripe=min((x/.045)**2+((z-.424)/.245)**2,((x-.139)/.042)**2+((z-.42)/.19)**2)
+        color=tint(color,rgb('DF571B'),.5+(1-stripe)*4)
+        color=tint(color,rgb(cream),.5+(1-(x/.388)**2-((z+.239)/.177)**2)*4)
+    elif boba:
         mask=((x-.22)/.316)**2+((z+.077)/.376)**2
         color=tint(color,rgb('FFF7ED'),.5+(1-mask)*4.3)
     elif pip:
@@ -257,10 +271,10 @@ def facepaint(pt):
     return tint(color,rgb('FF6163' if pip else 'FF8496'),.87*blush)
 N,K=176,78
 grid([facepaint(cheek(2*pi*i/N,j/K)) for j in range(K+1) for i in range(N)],N,K,cheek)
-if pip or miso:
+if not boba:
     for s,_ in sides:
         ball((s*.052,-.603,-.084),(.078,.068,.054),cream,(0,15*s,0),20)
-    ball((0,-.678,-.043),(.057,.034,.034),'55211D' if pip else 'F45772',N=20)
+    ball((0,-.678,-.043),(.057,.034,.034),'55211D' if pip or taro else 'F45772',N=20)
     ball((-.02,-.709,-.032),(.013,.006,.008),'FFDFBC')
     if miso:
         for s,_ in sides:box((s*.018,-.632,-.146),(.035,.032,.051),'FFFDF6',.012,(36,0,0))
@@ -436,6 +450,54 @@ if miso:
     box((0,-.058,0),(.135,.135,.152),'FF6686',.051)
     B=old
 
+
+if taro or sunny:
+    for s,lr in sides:
+        use('Ear.'+lr)
+        old=turn((s*.39,-.035,1.884),(0,s*20,s*24))
+        if taro:
+            ball((0,0,0),(.199,.115,.195),paw,N=24)
+            ball((0,-.049,0),(.161,.093,.158),cream,N=24)
+            ball((0,-.09,0),(.114,.063,.115),'EF88A4',N=22)
+        else:
+            for y,rx,rz,k in [(0,.191,.274,fur),(-.063,.145,.221,cream),(-.11,.093,.134,'FA8665')]:
+                def ear(a,t):
+                    h=sin((t-.5)*3.136)
+                    w=sqrt(1-h*h)*(1-.55*h)
+                    return rx*cos(a)*w,y+rx*.64*sin(a)*w,h*rz
+                grid(k,26,16,ear)
+        B=old
+    use(hat)
+    pivots['Snapback']=V((0,-.2,1.985)) if taro else V((.252,-.336,1.94))
+    old=turn(pivots['Snapback'],(-23,0,0))
+    if taro:
+        for x,z,k in [(-.076,.046,accent),(.076,.046,'9859DB'),(0,-.065,shade)]:
+            ball((x,0,z),.093,k,N=20)
+            ball((x-.028,-.085,z+.029),.017,'FFE9FF')
+        ball((.069,0,.166),(.115,.045,.048),'85DE54',(0,-29,0))
+        ball((-.026,0,.149),(.023,.024,.074),'568F39',(0,-24,0))
+    else:
+        for i in range(9):
+            a=i*2*pi/9
+            ball((.113*sin(a),0,.113*cos(a)),(.048,.043,.08),'FFEB47',(0,i*40,0))
+        ball((0,-.041,0),(.092,.059,.092),'BA5619',N=22)
+        ball((-.028,-.097,.025),.018,cream)
+    B=old
+    use('Chest')
+    pipe([(.31*cos(a*pi/22),.31*sin(a*pi/22),.97) for a in range(44)],.079,accent if taro else 'EB493A',12,True)
+    ball((0,-.389,.884),.083,gold,N=18)
+    ball((0,-.468,.877),.023,brown)
+    use(back)
+    pivots['Shell']=V((0,.2,.516))
+    N=58
+    if taro:
+        pts=[(-.389*sin(2.28*t),.16+1.164*sin(1.675*t),.518+.807*(1-cos(1.675*t))) for t in [j/N for j in range(N+1)]]
+        radii=[(.138+.215*sin((j/N)**1.45*pi*.67))*sqrt(max(.0003,1-(j/N)**7)) for j in range(N+1)]
+        pipe(pts,radii,[rgb((paw,fur)[int(j/9)%2]) for j in range(N+1) for i in range(24)],24)
+    else:
+        pts=[(.49*sin(3.91*t),.16+.94*sin(1.71*t),.518+.96*(1-cos(3.07*t))/2) for t in [j/N for j in range(N+1)]]
+        pipe(pts,.105,[rgb(cream if j>48 else ('DF571B',fur)[int(j/7)%2]) for j in range(N+1) for i in range(18)],18)
+        ball(pts[-1],.106,cream,N=18)
 
 # Replace the source model in memory, leaving the studio and camera intact.
 for o in list(scene.objects):
@@ -694,6 +756,11 @@ def pose(clip,f,length):
         if clip=='Idle':roll+=4*sin(2*w)
     elif miso:
         bob+=.023*(1-cos(2*p))
+    elif taro:
+        roll+=5*sin(p)
+    elif sunny:
+        yaw+=5*sin(p)
+        bob+=.016*(1-cos(2*p))
     elif pip:
         yaw+=4*sin(p)
     control('Root')

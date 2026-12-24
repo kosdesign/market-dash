@@ -4,6 +4,8 @@ import { AnimationMixer, LoopOnce, Vector3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 for (const [name, cartName, details] of [
+  ['Taro', 'Grape', ['Tail', 'Tuft', 'EarL', 'EarR']],
+  ['Sunny', 'Honey', ['Tail', 'Tuft', 'EarL', 'EarR']],
   ['Pip', 'Tangerine', ['Tail', 'Tuft', 'EarL', 'EarR']],
   ['Boba', 'Sky', ['Goggles', 'Scarf', 'Streamer', 'Bill']],
   ['Miso', 'Berry', ['Bow', 'Pom', 'EarL', 'EarR', 'Purse']]

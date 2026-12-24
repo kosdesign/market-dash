@@ -105,7 +105,7 @@ export function director(mix){
     const best=candidates.sort((a,b)=>b.priority-a.priority)[0]
     if(best && (best.priority>=12 || t>=previousVoice || best.p===local && previousVoice-t<20)){
       const {p,mood,delay}=best
-      mix.voice([0,1,2,3,0,3][p.avatar]??p.id,mood,p===local?.79:.46,pan(p),delay)
+      mix.voice(p.avatar??p.id,mood,p===local?.79:.46,pan(p),delay)
       previousVoice=t+Math.round((delay+.85)*HZ)
     }
   }
@@ -125,7 +125,7 @@ export function director(mix){
       mix.end()
       mix.play('bell',.72)
       if(won)mix.play('reward',.65,0,1,.23)
-      mix.voice([0,1,2,3,0,3][p.avatar]??p.id,won?'happy':'sad',.84,0,.42)
+      mix.voice(p.avatar??p.id,won?'happy':'sad',.84,0,.42)
     }
   }
   function motion(r){

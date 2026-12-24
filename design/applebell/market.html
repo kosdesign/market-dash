@@ -35,8 +35,8 @@ h1 em{font-style:normal;color:#ffcb3f}
 #dock h2{margin:0;font-size:1.48cqw}
 #dock small{font-size:1.13cqw;color:#638076}
 #cast{display:flex;gap:.67cqw}
-.seat{border:.19cqw solid #eedcb6;border-radius:1.29cqw;height:5.44cqw;width:9.98cqw;position:relative;font-size:1.42cqw;letter-spacing:-.035em;gap:.1cqw;box-shadow:0 .24cqw #debd83;background:#ffefd1}
-.seat img{width:5.48cqw;height:5.48cqw;margin:-.68cqw 0 0 -.45cqw;filter:drop-shadow(0 .14cqw .08cqw #6c321343)}
+.seat{border:.19cqw solid #eedcb6;border-radius:1.29cqw;height:6cqw;width:7.1cqw;flex-direction:column;position:relative;font-size:1.12cqw;letter-spacing:-.035em;gap:.1cqw;box-shadow:0 .24cqw #debd83;background:#ffefd1}
+.seat img{width:4.8cqw;height:4.8cqw;margin:-.55cqw 0 0;filter:drop-shadow(0 .14cqw .08cqw #6c321343)}
 .seat[aria-pressed=true]{background:var(--color);color:white;border-color:var(--color);box-shadow:0 0 0 .17cqw #fff9e6,0 0 0 .38cqw var(--color),0 .5cqw .25cqw #0002}
 .seat[aria-pressed=true]:before{content:'✓';background:var(--gold);color:#123d30;border:.15cqw solid #fff7eb;border-radius:50%;width:1.71cqw;line-height:1.71cqw;position:absolute;top:-.93cqw;right:-.42cqw}
 #length{display:flex;gap:.18cqw;background:#f1e3c3;border-radius:3cqw;padding:.27cqw}
@@ -114,7 +114,7 @@ td div{display:flex;align-items:center;gap:.44cqw}
 #showTitle{display:inline-block;color:#fffbe4;background:#125c48;padding:.51cqw 2.2cqw;border-radius:4cqw;font-size:2.23cqw;box-shadow:0 .28cqw #0c3c33,0 .46cqw #ffc141}
 #showTitle:before,#showTitle:after{content:"✦";font-size:1.7cqw;color:#ffd849;margin:0 .7cqw}
 #theater{position:relative;width:100%;aspect-ratio:8/3;pointer-events:none}
-#shopperNames{margin:-2.35cqw 0 1.45cqw;display:grid;grid-template-columns:repeat(4,1fr);position:relative}
+#shopperNames{margin:-2.35cqw 0 1.45cqw;display:grid;grid-template-columns:repeat(6,1fr);position:relative}
 #shopperNames strong{justify-self:center;color:white;border-radius:2cqw;font-size:1.57cqw;padding:.34cqw 1.5cqw;border:.18cqw solid #fffdf0;box-shadow:0 .24cqw #68331340}
 #poses{display:flex;justify-content:center;gap:.48cqw}
 #poses button{padding:.7cqw 1.15cqw;border-radius:2cqw;font-size:1.38cqw;background:#fff;border:.15cqw solid #e6c78e;box-shadow:0 .2cqw #c99562}
@@ -161,7 +161,7 @@ td div{display:flex;align-items:center;gap:.44cqw}
 #moods [aria-pressed=true]{background:var(--gold);box-shadow:inset 0 -.22cqw #e99516}
 #voices{gap:1cqw}
 #voices button{flex-direction:column;color:var(--color);font-size:1.39cqw;gap:.24cqw}
-#voices img{width:8.1cqw;border-radius:50%;border:.25cqw solid var(--color);box-shadow:0 .29cqw #67441b33}
+#voices img{width:5.6cqw;border-radius:50%;border:.25cqw solid var(--color);box-shadow:0 .29cqw #67441b33}
 #voices button.listening img{box-shadow:0 0 0 .32cqw #fff9db,0 0 0 .64cqw var(--gold);transform:translateY(-.25cqw)}
 #voices button.listening span{background:#ffdf7a;padding:0 .56cqw;border-radius:.6cqw}
 #mute,#pauseSound{font-size:1.3cqw;gap:.55cqw;border-radius:2cqw;padding:.65cqw 1.4cqw;background:#e4f4d4;color:#00654f}
@@ -193,7 +193,7 @@ td div{display:flex;align-items:center;gap:.44cqw}
   <div id="logo"><i class="flag"></i><h1>Market <em>Dash</em></h1><i class="flag"></i></div>
   <div id="intro">Race 3 bots &nbsp;·&nbsp; Fill your list and stop at <b>PAY</b> &nbsp;·&nbsp; Highest score wins</div>
   <div id="dock" class="panel row">
-    <div><h2>Pick a shopper</h2><small>Tap or press 1–4</small></div>
+    <div><h2>Pick a shopper</h2><small>Tap or press 1–6</small></div>
     <div id="cast"></div>
     <div id="length"><button data-sec="60" aria-pressed="false">1 min</button><button data-sec="240" aria-pressed="true">4 min</button></div>
     <button id="start" class="cta">Start race</button>

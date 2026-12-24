@@ -62,7 +62,8 @@ export function acting(model,animations,name){
     .map(k=>model.getObjectByName(k)).filter(Boolean)
   const bones=Object.fromEntries(extra.map(b=>[b.name,b]))
   const base=extra.map(b=>({q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}))
-  const tempo={Mochi:1,Pip:1.09,Boba:.925,Miso:1.04}[name]
+  const hasTail=['Pip','Taro','Sunny'].includes(name)
+  const tempo={Mochi:1,Pip:1.09,Boba:.925,Miso:1.04,Taro:.99,Sunny:1.07}[name]
   const limbs=[]
   for(const side of ['L','R']){
     limbs.push([bones['Arm'+side],model.getObjectByName('Grip'+side)])
@@ -162,7 +163,7 @@ export function acting(model,animations,name){
       if(win){
         // A tilting cap, a double bounce, a side-to-side waddle and a bow.
         if(name==='Mochi')turn(head,-.12,.21*soft,.3*sin(t*4))
-        if(name==='Pip')turn(head,-.07+.15*beat,.16*soft,-.22*soft)
+        if(hasTail)turn(head,-.07+.15*beat,.16*soft,-.22*soft)
         if(name==='Boba')turn(head,-.04,0,.24*sin(10*t))
         if(name==='Miso')turn(head,-.1+.26*clamp(sin(t*7)),.27*sin(t*5))
       }else turn(head,-.085-.055*beat,.14*soft)
@@ -208,7 +209,7 @@ export function acting(model,animations,name){
     if(name==='Mochi'){
       turn(bones.Cap,bounce*.71,win?.28*soft:.2*bounce)
       turn(bones.Shell,0,bounce*.32)
-    }else if(name==='Pip'){
+    }else if(hasTail){
       turn(bones.Tail,bounce,0,happy?.62*sin(12*t):bounce)
       turn(bones.Tuft,bounce)
     }else if(name==='Boba'){
@@ -248,7 +249,7 @@ export function acting(model,animations,name){
         if(name==='Mochi'){
           bones.Cap.position.z+=.489*launch
           bones.Cap.rotateY(.32*shock+.25*launch)
-        }else if(name==='Pip'){
+        }else if(hasTail){
           bones.Tail.scale.multiplyScalar(1+.76*flail)
           bones.Tail.rotateX(.33*flail)
           bones.Tuft.scale.z*=1+.46*flail

@@ -27,23 +27,7 @@ async function load(data) {
 }
 const clamp = T.MathUtils.clamp
 async function openShop() {
-  const [{scene, animations:marketClips}, mochi, pip, boba, miso, powerGLB, impactGLB] = await Promise.all(models.map(load))
-  const online=location.protocol!=='file:'
-  const variants=online?await Promise.all([models[1],models[4]].map(load)):[]
-  // Recolor the painted vertices of two independent rigs. Keep the white rim,
-  // tires, face, and the original character's animation and voice intact.
-  variants.forEach(({scene},i)=>scene.traverse(o=>{
-    if(!o.isMesh || !/_(Cart|Body)$/.test(o.name))return
-    const colors=o.geometry.attributes.color
-    const tone=new T.Color(i?'#ffbf25':'#ac70ff')
-    for(let j=0;j<colors.count;j++){
-      const r=colors.getX(j),g=colors.getY(j),b=colors.getZ(j)
-      if(i?r>.16 && r>g*1.65 && b>g*1.18:g>.16 && g>r*1.65 && b>r*1.35){
-        const v=Math.max(r,g,b)
-        colors.setXYZ(j,tone.r*v,tone.g*v,tone.b*v)
-      }
-    }
-  }))
+  const [{scene, animations:marketClips}, mochi, pip, boba, miso, powerGLB, impactGLB, taro, sunny] = await Promise.all(models.map(load))
   const film=cameraFeel(view,$('#hud'),$('#cameraMotion'),matchMedia('(prefers-reduced-motion: reduce)'))
   const renderer = new T.WebGLRenderer({alpha:true, antialias:true})
   renderer.setPixelRatio(Math.min(1.6, devicePixelRatio))
@@ -161,7 +145,7 @@ async function openShop() {
     originals.forEach(o=>o.visible=false)
     const portraits={Idle:portrait}
     // Capture each expression once. The HUD stays readable even with a
-    // shopper facing away, without drawing four more cameras every frame.
+    // shopper facing away, without drawing extra cameras every frame.
     for(const [key,[,,,sample]] of Object.entries(takes)){
       rig.step(key,sample)
       const head=model.getObjectByName('Head').localToWorld(new T.Vector3(0,-.18,.47))
@@ -235,26 +219,22 @@ async function openShop() {
   }
   const cast=[
     shopper(mochi,'Mochi','#06765c',0),shopper(pip,'Pip','#d94b19',.68),
-    shopper(boba,'Boba','#275dbe',1.33),shopper(miso,'Miso','#c82b65',1.94)
+    shopper(boba,'Boba','#275dbe',1.33),shopper(miso,'Miso','#c82b65',1.94),
+    shopper(taro,'Taro','#7d39b3',1.1),shopper(sunny,'Sunny','#a76500',.4)
   ]
-  const originals=cast.slice()
-  const audio=setupAudio(soundFiles,originals)
-  if(online){
-    cast.push(Object.assign(shopper(variants[0],'Mochi','#7d39b3',1.1),{variant:'Grape Mochi'}),
-      Object.assign(shopper(variants[1],'Miso','#a76500',.4),{variant:'Honey Miso'}))
-    for(const c of cast.slice(4))c.seat.remove()
-  }
   const pool=cast.slice()
+  const audio=setupAudio(soundFiles,pool)
   pool.forEach((c,i)=>c.rigIndex=i)
   const powers=powerView({glb:powerGLB,impactGLB,film,templates,scene,cast,view,icon,shadow,project,show,studio})
   const hud=raceHud({cast,icons,powers,film,screenPoint})
-  const room=showRoom(studio,originals,shadow)
+  const room=showRoom(studio,pool,shadow)
   const fx=effects(scene)
   $('#reactionsBtn img').src=cast[3].portraits.Full
   renderer.setSize(view.clientWidth,view.clientHeight)
   const idle=[
     {x:9.35,z:14.37,yaw:.56},{x:18.75,z:8.96,yaw:-.79},
-    {x:19.64,z:14.21,yaw:-.62},{x:8.55,z:8.86,yaw:.56}
+    {x:19.64,z:14.21,yaw:-.62},{x:8.55,z:8.86,yaw:.56},
+    {x:12.23,z:16.1,yaw:.25},{x:15.77,z:16.1,yaw:-.25}
   ]
   const cues=$('#cue'),dialog=$('#dialog'),tip=$('#tip')
   const toast=$('#toast'),stick=$('#stick'),screen=renderer.domElement
@@ -385,7 +365,11 @@ async function openShop() {
     $('#lab').hidden=true
     view.classList.remove('testing')
     $('#victory').hidden=true
-    cast.splice(0,cast.length,...(match?match.players.map(p=>pool[p.avatar]):originals))
+    // Keep rig indices stable even when the solo roster wraps around.
+    const lineup=match?match.players.map(p=>pool[p.avatar]):menu?pool:
+      Array.from({length:4},(_,i)=>pool[(soloPick+i)%pool.length])
+    if(!match)selected=menu?soloPick:0
+    cast.splice(0,cast.length,...lineup)
     for(const c of pool){
       c.anchor.visible=cast.includes(c)
       c.face.hidden=c.label.hidden=!c.anchor.visible
@@ -393,7 +377,8 @@ async function openShop() {
     $('#scores').classList.toggle('crowded',cast.length>4)
     $('#results').classList.toggle('many',cast.length>4)
     release()
-    race=match||createRace(stock,pads,selected,seconds)
+    race=match||createRace(stock,pads,selected,seconds,Math.random,cast.length)
+    if(!match)race.players.forEach((p,i)=>p.avatar=cast[i].rigIndex)
     accumulator=noticeEnd=0
     last=performance.now()
     hud.clear()
@@ -623,7 +608,7 @@ async function openShop() {
       if(!e.repeat)pause()
       return
     }
-    if(mode==='menu' && /^Digit[1-4]$/.test(e.code))choose(Number(e.code.at(-1))-1)
+    if(mode==='menu' && /^Digit[1-6]$/.test(e.code))choose(Number(e.code.at(-1))-1)
     if(e.code==='Enter' && !e.repeat && mode==='menu' && e.target!==$('#friends') && e.target!==$('#soundOpen') && e.target!==$('#labBtn') && e.target!==$('#guideBtn') && e.target!==$('#reactionsBtn')){
       e.preventDefault()
       reset(false)

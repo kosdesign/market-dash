@@ -11,7 +11,7 @@ Open [Applebell Market](http://localhost:5182/) in a browser. The offline HTML f
 
 [Room preview](online/Room.jpg) · [Six-player checkout](online/Race.jpg)
 
-Open **Friends**, enter a name and select **Create room**. Share the six-character code or **Copy invite link**. On a LAN, open the game using the host's LAN address before copying a link. A localhost link only works on the host computer. Friends can enter the code under **Join**. Select an available shopper. The host chooses 1 or 4 minutes and starts the race with 2–6 connected players. Grape Mochi and Honey Miso are alternate colors with their own carts. Empty seats stay empty.
+Open **Friends**, enter a name and select **Create room**. Share the six-character code or **Copy invite link**. On a LAN, open the game using the host's LAN address before copying a link. A localhost link only works on the host computer. Friends can enter the code under **Join**. Select an available shopper. The host chooses 1 or 4 minutes and starts the race with 2–6 connected players. Solo and Friends both offer Mochi, Pip, Boba, Miso, [Taro](../friends/Taro.blend) the raccoon and [Sunny](../friends/Sunny.blend) the cat. Solo pits your shopper against the next three in rotation. Empty seats stay empty.
 
 The race menu leaves the shared clock running. Refresh in the same tab to recover your seat within 30 seconds. Closing the connection unexpectedly reserves a seat. Choosing **Leave race** forfeits it. A connected player takes over if the host leaves the lobby. The game uses one room per round.
 
@@ -37,7 +37,7 @@ The build uses the committed files under `baked/`. After exporting a new Blender
 
 ![หน้าก่อนเริ่มแข่ง](Race.png)
 
-เลือก Mochi, Pip, Boba หรือ Miso ด้วยปุ่ม 1–4 หรือแตะรูป เลือก 1 นาทีสำหรับรอบสั้น หรือ 4 นาทีตามกติกาเดิม กด **เริ่มแข่ง** แล้วรอนับ 3–2–1 เครื่องหมาย YOU และวงสีเหลืองอยู่ที่ผู้เล่นตลอดรอบ อีกสามตัวแข่งด้วยบอตในเครื่อง
+เลือก Mochi, Pip, Boba, Miso, Taro หรือ Sunny ด้วยปุ่ม 1–6 หรือแตะรูป เลือก 1 นาทีสำหรับรอบสั้น หรือ 4 นาทีตามกติกาเดิม กด **เริ่มแข่ง** แล้วรอนับ 3–2–1 เครื่องหมาย YOU และวงสีเหลืองอยู่ที่ผู้เล่นตลอดรอบ อีกสามตัวแข่งด้วยบอตในเครื่อง
 
 | การควบคุม | วิธีเล่น |
 | --- | --- |
@@ -125,9 +125,9 @@ node design/applebell/build.mjs
 
 [ดูคลิปทั้ง 10 ท่ากับช่วงแข่งในสนาม](reactions/Reactions.mp4) · [เปิดเกม](../../output/applebell/Applebell.html)
 
-![ทั้งสี่ตัวฉลองพร้อมกันในหน้าท่าทาง](reactions/Cheer.png)
+![ทั้งหกตัวในหน้าท่าทาง](reactions/Six.png)
 
-ที่หน้าเลือกตัวละคร กด **ท่าทาง** หรือ **R** เพื่อดูทั้งสี่ตัวใกล้ ๆ เลือกท่าที่อยากดูด้วยปุ่มด้านล่างหรือลูกศรซ้ายขวา กด **ดูทุกท่า** เพื่อวนอัตโนมัติ กด **Esc** หรือ **R** เพื่อกลับแล้วเริ่มแข่ง
+ที่หน้าเลือกตัวละคร กด **ท่าทาง** หรือ **R** เพื่อดูทั้งหกตัวใกล้ ๆ เลือกท่าที่อยากดูด้วยปุ่มด้านล่างหรือลูกศรซ้ายขวา กด **ดูทุกท่า** เพื่อวนอัตโนมัติ กด **Esc** หรือ **R** เพื่อกลับแล้วเริ่มแข่ง
 
 | จังหวะในเกม | การตอบสนอง |
 | --- | --- |

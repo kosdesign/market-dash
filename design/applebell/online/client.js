@@ -87,7 +87,7 @@ export function multiplayer({pool,preferences,begin,back,count,frame,correct}){
     const image=new Image()
     image.src=c.portrait
     image.alt=''
-    btn.append(image,c.variant||c.name)
+    btn.append(image,c.name)
     btn.onclick=()=>tell({type:'pick-character',character})
     $('#choices').append(btn)
     return btn

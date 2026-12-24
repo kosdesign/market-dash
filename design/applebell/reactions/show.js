@@ -2,11 +2,11 @@ import * as T from 'three'
 import { takes } from './acting.js'
 import { effects } from './effects.js'
 
-// The lobby borrows the four in-game rigs. No second set of skinned meshes.
+// The lobby borrows the six in-game rigs. No second set of skinned meshes.
 export function showRoom(studio,cast,shadow){
   const stage=new T.Scene()
   for(const light of studio.children)if(light.isLight)stage.add(light.clone())
-  const camera=new T.OrthographicCamera(-5.6,5.6,2.1,-2.1,.1,30)
+  const camera=new T.OrthographicCamera(-8.4,8.4,3.15,-3.15,.1,30)
   camera.position.set(0,3.64,12)
   camera.lookAt(0,1.66,0)
   const fx=effects(stage,true)
@@ -21,7 +21,7 @@ export function showRoom(studio,cast,shadow){
   })
   let index=0,time=0,auto=true
   const spots=cast.map((c,i)=>{
-    const x=(i-1.5)*2.8
+    const x=(i-2.5)*2.8
     const label=document.createElement('strong')
     label.textContent=c.name
     label.style.background=c.color
@@ -33,7 +33,7 @@ export function showRoom(studio,cast,shadow){
       stage.add(pad)
     }
     shadow(stage,x,.12,3.19,3.36,-.08)
-    return {id:i,x,z:0,yaw:[.26,.16,-.16,-.26][i],vx:0,vz:0,turn:0}
+    return {id:i,x,z:0,yaw:[.26,.16,.06,-.06,-.16,-.26][i],vx:0,vz:0,turn:0}
   })
   function select(i,play){
     time=0
@@ -61,7 +61,7 @@ export function showRoom(studio,cast,shadow){
     time+=dt
     for(const p of spots){
       const c=cast[p.id]
-      p.yaw=(1.5-p.id)*.165+.08*Math.sin(time*4+p.id)
+      p.yaw=(2.5-p.id)*.11+.08*Math.sin(time*4+p.id)
       const at=t=>previous<=t && time>t
       let pose=kind
       if(kind==='Frozen' && time>=1.6)pose='Pickup'

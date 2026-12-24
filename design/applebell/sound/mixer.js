@@ -102,7 +102,8 @@ export function mixer(files,prefs){
       return
     }
     stop(voice)
-    const key=id+mood
+    // Taro and Sunny share the existing Mochi and Miso voice banks.
+    const key=([0,1,2,3,0,3][id]??id)+mood
     voice=start(key,'voices',volume,pan,1,delay)
     const [,len,speed]=cues[key]
     const g=duck.gain,now=ctx.currentTime

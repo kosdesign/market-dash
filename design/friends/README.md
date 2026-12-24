@@ -1,4 +1,4 @@
-# Pip, Boba และ Miso
+# Pip, Boba, Miso, Taro และ Sunny
 
 [ดูทั้ง 12 ท่าในมุมใกล้](Friends-Motion.mp4) · [ดูทั้งสี่ตัวในตลาด](../applebell/Cast.mp4) · [เปิดฉากใน Blender](../applebell/Applebell.blend)
 
@@ -9,6 +9,8 @@
 | Pip แพนด้าแดง | ส้ม Tangerine | หูซ้ายขวากระดิกเหลื่อมกัน ปอยผมเด้ง หางลายแกว่งตามจังหวะเลี้ยว | [Blender](Pip.blend) · [GLB](Pip.glb) |
 | Boba เพนกวิน | ฟ้า Sky | เดินโยก แว่นขยับเบา ๆ ปลายผ้าพันคอสองข้างสะบัดคนละจังหวะ จะงอยปากขยับตามรอยยิ้ม | [Blender](Boba.blend) · [GLB](Boba.glb) |
 | Miso กระต่ายหูตก | ชมพู Berry | หูยาวเด้งตามแรงก้าว โบ กระเป๋าแครอตและหางปอมขยับแยกกัน | [Blender](Miso.blend) · [GLB](Miso.glb) |
+| Taro แรคคูน | ม่วง Grape | เอียงหัว องุ่นเด้ง หางฟูลายปล้องแกว่ง | [Blender](Taro.blend) · [GLB](Taro.glb) |
+| Sunny แมวส้ม | เหลือง Honey | กระดิกหู ดอกทานตะวันเด้ง หางโค้งปลายครีม | [Blender](Sunny.blend) · [GLB](Sunny.glb) |
 
 สีรถของ Miso อิงกระต่ายใน[ภาพออกแบบตัวละคร](../player-characters-v1.png) ป้ายในเดโมใช้ชมพูเข้ม ส่วนสีม่วงของป้ายคะแนนในเกมเดิมยังอยู่ตามเดิม
 
@@ -26,7 +28,7 @@
 เรียกจากโฟลเดอร์เกม คำสั่งนี้สร้างไฟล์เดี่ยว .blend และ .glb ทับในโฟลเดอร์นี้ หากแก้โมเดลด้วยมือให้บันทึกเป็นอีกไฟล์ก่อน ฉากตลาดเก็บสำเนาของแต่ละตัวไว้ในไฟล์ฉากโดยตรง
 
 ```sh
-for name in Pip Boba Miso
+for name in Pip Boba Miso Taro Sunny
 do
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec design/mochi-mint/mochi-mint.blend --python-exit-code 1 -P design/friends/build.py -- "$name"
 done
