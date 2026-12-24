@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { marketMotion } from './motion.js'
-import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { GOODS, PAD_W, PAD_D } from '../../shared/game.ts'
 import { WALK_SPEED } from '../../shared/powerups.ts'
@@ -14,7 +13,7 @@ async function load(data) {
 }
 const clamp = T.MathUtils.clamp
 async function openShop() {
-  const [{scene, animations:marketClips}, {scene:mochi, animations}] = await Promise.all(models.map(load))
+  const [{scene, animations:marketClips}, mochi, pip, boba, miso] = await Promise.all(models.map(load))
   const renderer = new T.WebGLRenderer({alpha:true, antialias:true})
   renderer.setPixelRatio(Math.min(1.6, devicePixelRatio))
   renderer.toneMapping = T.NeutralToneMapping
@@ -62,26 +61,18 @@ async function openShop() {
   shadow(scene,14.26,10.87,7.62,7.44,.251)
   for(const {obj} of goods)shadow(obj,.11,.07,1.95,1.77,-.003)
   const tagPoint=new T.Vector3()
-  function shopper(model,name,accent,body) {
+  function shopper({scene:model, animations},name,accent) {
     const anchor=new T.Group()
     scene.add(anchor)
     anchor.add(model)
     model.position.z=-.53
-    model.scale.setScalar(body ? 1.04 : 1.11)
+    model.scale.setScalar(1.11)
     shadow(anchor,0,-.46,2.07,1.85,.006)
     shadow(anchor,0,.83,1.73,1.86,.007)
     model.traverse(o=>{
       if (!o.isMesh) return
       o.frustumCulled=false
       o.material.side=T.DoubleSide
-      if(!body || !['Mochi_Body','Mint_Cart'].includes(o.name))return
-      o.geometry=o.geometry.clone()
-      const colors=o.geometry.attributes.color, hat=new T.Color(accent), skin=new T.Color(body)
-      for(let i=0;i<colors.count;i++){
-        const r=colors.getX(i),g=colors.getY(i),b=colors.getZ(i)
-        const c=g>r*1.12 && b>r*1.2 && g>.12 ? hat : g>r*1.11 && g>b*1.4 && g>.16 ? skin : null
-        if(c)colors.setXYZ(i,c.r*g*1.35,c.g*g*1.35,c.b*g*1.35)
-      }
     })
     const mixer=new T.AnimationMixer(model)
     const actions=Object.fromEntries(animations.map(a=>[a.name,mixer.clipAction(a)]))
@@ -95,17 +86,21 @@ async function openShop() {
       }
       anchor.position.set(x,.304,z);anchor.rotation.y=yaw
       mixer.update(dt)
-      tagPoint.set(x-.53*Math.sin(yaw),2.94,z-.53*Math.cos(yaw)).project(camera)
+      tagPoint.set(x-.53*Math.sin(yaw),3.10,z-.53*Math.cos(yaw)).project(camera)
       label.style.left=(tagPoint.x+1)*50+'%';label.style.top=(1-tagPoint.y)*50+'%'
     }
-    return {anchor,label,step}
+    return {anchor,model,label,name,accent,step}
   }
-  const others=[['#e14d2d','#ffb253'],['#943bb8','#f4b8dc'],['#2e69d1','#8ac7ff']].map(([a,b],i)=>
-    shopper(clone(mochi),'P'+(i+2),a,b))
-  const player=shopper(mochi,'YOU','#076653')
+  const cast=[
+    shopper(mochi,'Mochi','#076653'), shopper(pip,'Pip','#cf4218'),
+    shopper(boba,'Boba','#2156bc'), shopper(miso,'Miso','#c52464')
+  ]
+  let player=cast[0], props
+  const others=[cast[1],cast[3],cast[2]]
+  const ring=new T.Group()
   for(const [rad,color] of [[1.15,0x075456],[1.08,0xfffbea],[1.01,0x38f2b5]]){
     const r=new T.Mesh(new T.RingGeometry(rad-.071,rad,48),new T.MeshBasicMaterial({color}))
-    r.position.y=.026;r.rotation.x=-Math.PI/2;player.anchor.add(r)
+    r.position.y=.026;r.rotation.x=-Math.PI/2;ring.add(r)
   }
   const carton=new T.Group()
   for(const [radius,h,y,color] of [[.155,.52,0,0xfffafa],[.158,.2,.008,0x5ccfff],[.115,.1,.3,0x286ac6]]){
@@ -113,8 +108,35 @@ async function openShop() {
     part.position.y=y;carton.add(part)
   }
   carton.position.set(.225,.173,.71);carton.rotation.x=Math.PI/2
-  mochi.getObjectByName('Cart').add(carton)
-  const props=[mochi.getObjectByName('Apple_Prop'),carton,mochi.getObjectByName('Baguette_Prop')]
+  const select=$('#character')
+  for(const {name} of cast)select.add(new Option(name,name))
+  function showTraffic(show){
+    for(const o of others){
+      o.anchor.visible=show
+      o.label.hidden=!show
+    }
+    $('#traffic').setAttribute('aria-pressed',String(show))
+  }
+  function choose(next){
+    if(player!==next){
+      others[others.indexOf(next)]=player
+      props.forEach(o=>o.visible=true)
+      player.label.textContent=player.name
+      player=next
+    }
+    player.anchor.add(ring)
+    player.label.textContent='YOU'
+    player.label.hidden=false
+    player.anchor.visible=true
+    showTraffic($('#traffic').getAttribute('aria-pressed')==='true')
+    select.value=player.name
+    select.style.backgroundColor=player.accent
+    const model=player.model
+    model.getObjectByName('Cart').add(carton)
+    props=[model.getObjectByName('Apple_Prop'),carton,model.getObjectByName('Baguette_Prop')]
+    refresh()
+  }
+  select.onchange=()=>{ choose(cast[select.selectedIndex]); select.blur() }
   const order=[0,2,3],bag=new Set(),paid=new Set(),keys=new Set()
   let x,z,yaw,cooldown,boost,parked,drag,dx,dz,wantDash,time
   function refresh() {
@@ -132,18 +154,15 @@ async function openShop() {
     release();bag.clear();paid.clear()
     x=10.41;z=14.02;yaw=.61;time=cooldown=boost=parked=0
     for(const g of goods){g.delay=0;g.obj.visible=true}
-    refresh()
+    choose(player)
   }
-  $('#traffic').onclick=e=>{
-    for(const o of others){
-      o.anchor.visible=!o.anchor.visible;o.label.hidden=!o.anchor.visible
-    }
-    e.currentTarget.setAttribute('aria-pressed',String(others[0].anchor.visible))
-  }
+  $('#traffic').onclick=()=>showTraffic(!others[0].anchor.visible)
   $('#reset').onclick=reset
   dash.onpointerdown=()=>wantDash=true
   window.onblur=release
   window.onkeydown=e=>{
+    if(e.target===select)return
+    if(/^Digit[1-4]$/.test(e.code) && !e.repeat)choose(cast[Number(e.code.at(-1))-1])
     if(e.code==='Space'){e.preventDefault();if(!e.repeat)wantDash=true}
     if(e.code==='KeyR')reset()
     keys.add(e.code)
@@ -196,7 +215,7 @@ async function openShop() {
       if(!g.delay && order.includes(g.type) && !paid.has(g.type) && !bag.has(g.type) &&
          Math.hypot(x-g.obj.position.x,z-g.obj.position.z)<.95){
         bag.add(g.type);g.delay=3;refresh()
-        motion.collect(g,props[order.indexOf(g.type)])
+        motion.collect(g,()=>props[order.indexOf(g.type)])
       }
     }
     const lane=laneAtCart()

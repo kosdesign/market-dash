@@ -62,7 +62,7 @@ export function marketMotion(scene, clips, goods, scale) {
     g.item.getWorldPosition(prop.position)
     g.item.getWorldQuaternion(prop.quaternion)
     scene.add(prop)
-    target.visible=false
+    target().visible=false
     flights.push({prop,start:prop.position.clone(),target,age:0})
   }
   function pay(lane) { cashiers[lane].age=0 }
@@ -104,12 +104,14 @@ export function marketMotion(scene, clips, goods, scale) {
       const f=flights[i]
       f.age+=dt
       const t=clamp(f.age/.44,0,1)
-      f.target.getWorldPosition(goal)
+      // The selected shopper can change while a product is in flight.
+      const target=f.target()
+      target.getWorldPosition(goal)
       f.prop.position.lerpVectors(f.start,goal,t*t*(3-2*t))
       f.prop.position.y+=arc(t)*1.86
       f.prop.rotation.z+=dt*2.8
       f.prop.scale.setScalar(1+.2*arc(t)-.68*t*t)
-      f.target.visible=t>=1
+      target.visible=t>=1
       if(t>=1){
         scene.remove(f.prop)
         flights.splice(i,1)

@@ -11,10 +11,10 @@ canvas{display:block}
 #hud,footer,nav,#order,button,#points,#message{display:flex;align-items:center;gap:.46cqw}
 #hud,footer{position:absolute;left:1.35%;right:1.35%;z-index:2;justify-content:space-between;pointer-events:none}
 #hud{top:1.8%}footer{bottom:1.9%}
-button,#order,#points,#message,.label{font:850 1.45cqw/1.1 system-ui,sans-serif;border-radius:3cqw;background:#11453e;border:.19cqw solid #fff6d7;color:#fff9e6;padding:.57cqw 1cqw;box-shadow:0 .26cqw .1cqw #60281950}
+button,select,#order,#points,#message,.label{font:850 1.45cqw/1.1 system-ui,sans-serif;border-radius:3cqw;background:#11453e;border:.19cqw solid #fff6d7;color:#fff9e6;padding:.57cqw 1cqw;box-shadow:0 .26cqw .1cqw #60281950}
 #order{padding:.34cqw .46cqw .34cqw 1cqw}#order span{border-radius:50%;background:#fff4d8;padding:.26cqw .33cqw;position:relative;font-size:1.87cqw}
 #order span.got{background:#7befba}#order span.paid::after{content:'✓';position:absolute;bottom:-.04cqw;right:-.08cqw;background:#11765d;border-radius:50%;font-size:1cqw;padding:.19cqw}
-button{pointer-events:auto;cursor:pointer;touch-action:none}button:hover{filter:brightness(1.14)}button[aria-pressed=false]{color:#17403d;background:#fff5e2}
+select{padding:.51cqw .74cqw;font-weight:800}option{background:#fff6df;color:#103737}button,select{pointer-events:auto;cursor:pointer;touch-action:none}button:hover{filter:brightness(1.14)}button[aria-pressed=false]{color:#17403d;background:#fff5e2}
 #points{font-variant-numeric:tabular-nums;background:#402951;font-size:1.6cqw;padding-inline:1.4cqw}#points b{color:#ffce51}
 #dash{background:#ffbd37;color:#52270d;font-weight:950;font-size:2cqw;min-width:10cqw;justify-content:center;padding:.87cqw 1.5cqw}#dash:disabled{background:#765876;color:white}
 #message{font-weight:700;font-size:1.15cqw}#message:empty{visibility:hidden}
@@ -25,7 +25,7 @@ button{pointer-events:auto;cursor:pointer;touch-action:none}button:hover{filter:
 <main>
 <div id="hud">
 <div id="order"></div>
-<nav><div id="points"></div><button id="traffic" aria-pressed="true">รถอื่น</button><button id="reset" aria-label="เริ่มใหม่">↻</button></nav>
+<nav><select id="character" aria-label="เลือกตัวละคร" title="เลือกตัวละคร · 1–4"></select><div id="points"></div><button id="traffic" aria-pressed="true">รถอื่น</button><button id="reset" aria-label="เริ่มใหม่">↻</button></nav>
 </div>
 <footer><div role="status" id="message">กำลังเปิดร้าน…</div><button id="dash">» Dash</button></footer>
 </main>

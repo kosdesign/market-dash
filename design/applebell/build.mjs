@@ -15,7 +15,8 @@ const result = await build({
 const hall = await sharp(local(out + 'Hall.png')).webp({ quality: 94 }).toBuffer()
 const page = readFileSync(local('market.html'),'utf8').replace('HALL_IMAGE', hall.toString('base64'))
 const license = readFileSync(local('../../node_modules/three/LICENSE'),'utf8')
-const models = [asset(out + 'Market.glb'), asset('../mochi-mint/animated/Mochi.glb')]
+const models = [asset(out + 'Market.glb'), asset('../mochi-mint/animated/Mochi.glb'),
+  asset('../friends/Pip.glb'), asset('../friends/Boba.glb'), asset('../friends/Miso.glb')]
 const script = result[0].output[0].code.replaceAll('</script>', '<\\/script>')
 writeFileSync(local(out + 'Applebell.html'), page + '\n<!-- ' + license + ' -->\n<script>const models=' +
   JSON.stringify(models) + ';' + script + '</script>')

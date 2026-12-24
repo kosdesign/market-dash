@@ -48,4 +48,18 @@ for(let lane=0;lane<3;lane++){
   motion.step(0,false,-1,0)
   assert.ok(pose().every((x,i)=>Math.abs(x-start[i])<.0001))
 }
+// A pickup can be in flight when control moves to another character.
+const firstCart=goods[1].item
+const nextCart=goods[2].item
+let target=firstCart
+motion.collect(goods[0],()=>target)
+assert.equal(firstCart.visible,false)
+motion.step(.2,false,-1,0)
+firstCart.visible=true
+target=nextCart
+motion.step(.1,false,-1,0)
+assert.equal(nextCart.visible,false)
+motion.step(.15,false,-1,0)
+assert.ok(firstCart.visible && nextCart.visible)
+assert.equal(byName('FlyingItem'),undefined)
 console.log(seen.size,'animated nodes,',tracks.length,'tracks, 12 fixed stands, 3 checkout reactions. Max loop drift',drift)
