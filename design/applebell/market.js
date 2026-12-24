@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { marketMotion } from './motion.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { GOODS, PAD_W, PAD_D } from '../../shared/game.ts'
@@ -13,7 +14,7 @@ async function load(data) {
 }
 const clamp = T.MathUtils.clamp
 async function openShop() {
-  const [{scene}, {scene:mochi, animations}] = await Promise.all(models.map(load))
+  const [{scene, animations:marketClips}, {scene:mochi, animations}] = await Promise.all(models.map(load))
   const renderer = new T.WebGLRenderer({alpha:true, antialias:true})
   renderer.setPixelRatio(Math.min(1.6, devicePixelRatio))
   renderer.toneMapping = T.NeutralToneMapping
@@ -29,7 +30,7 @@ async function openShop() {
   let scale
   scene.traverse(o=>{
     if (!o.isMesh) return
-    if(o.name.startsWith('Bunny')){
+    if(o.name.startsWith('Bunny_till')){
       // The color pass is baked into the hall. Keep the cashier in the depth buffer.
       o.material=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide})
       o.renderOrder=-10
@@ -44,6 +45,7 @@ async function openShop() {
     o.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.62,side:T.DoubleSide})
   })
   if (!scale || goods.length!==12 || pads.length!==3) throw Error('Unexpected Applebell scene')
+  const motion=marketMotion(scene,marketClips,goods,scale)
   const key=new T.DirectionalLight(0xfff3de,1.99), fill=new T.DirectionalLight(0xfff8fc,1.21)
   key.position.set(-4,7,3);fill.position.set(3,4,-3)
   scene.add(key,fill,new T.HemisphereLight(0xfffdf6,0xffdec8,1.82))
@@ -126,6 +128,7 @@ async function openShop() {
   }
   function release(){drag=null;dx=dz=0;keys.clear();wantDash=false}
   function reset(){
+    motion.reset()
     release();bag.clear();paid.clear()
     x=10.41;z=14.02;yaw=.61;time=cooldown=boost=parked=0
     for(const g of goods){g.delay=0;g.obj.visible=true}
@@ -155,7 +158,7 @@ async function openShop() {
   }
   screen.onlostpointercapture=()=>{drag=null;dx=dz=0}
   const pressed=(a,b)=>Number(keys.has(a)||keys.has(b))
-  const atPay=()=>pads.some(p=>Math.abs(x-p.x)<PAD_W/2 && Math.abs(z-p.z)<PAD_D/2)
+  const laneAtCart=()=>pads.findIndex(p=>Math.abs(x-p.x)<PAD_W/2 && Math.abs(z-p.z)<PAD_D/2)
   function exclude(cx,cz,r) {
     const d=Math.hypot(x-cx,z-cz)
     if(d<r && d>0){x=cx+(x-cx)*r/d;z=cz+(z-cz)*r/d}
@@ -182,7 +185,7 @@ async function openShop() {
     const v=dz+pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp')
     const moving=u||v
     if(moving && boost<=0)yaw=Math.atan2(u,v)
-    if(wantDash && !cooldown && !atPay()){boost=.3;cooldown=5}
+    if(wantDash && !cooldown && laneAtCart()<0){boost=.3;cooldown=5}
     wantDash=false
     cooldown=Math.max(0,cooldown-dt)
     const fast=Math.min(boost,dt)
@@ -193,11 +196,13 @@ async function openShop() {
       if(!g.delay && order.includes(g.type) && !paid.has(g.type) && !bag.has(g.type) &&
          Math.hypot(x-g.obj.position.x,z-g.obj.position.z)<.95){
         bag.add(g.type);g.delay=3;refresh()
+        motion.collect(g,props[order.indexOf(g.type)])
       }
-      g.obj.visible=!g.delay
     }
-    parked=atPay() && !moving && !fast && bag.size ? parked+dt:0
+    const lane=laneAtCart()
+    parked=lane>=0 && !moving && !fast && bag.size ? parked+dt:0
     if(parked>=1){
+      motion.pay(lane)
       for(const k of bag)paid.add(k)
       bag.clear();parked=0;refresh()
     }
@@ -215,9 +220,7 @@ async function openShop() {
       others[2].step(18.66-2.48*Math.sin(a),14.77+1.13*Math.cos(a),Math.atan2(-2.48*Math.cos(a),-1.13*Math.sin(a)),'Run',dt)
     }
     const behind=z<10.73 && z>5.05 && Math.abs(x-14)<2.07
-    scale.material.transparent=behind
-    scale.material.depthWrite=!behind
-    scale.material.opacity=behind ? .12 : 1
+    motion.step(dt,behind,lane,parked)
     renderer.render(scene,camera)
     requestAnimationFrame(frame)
   }
