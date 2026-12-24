@@ -1,3 +1,4 @@
+import { storefront } from './online/storefront.js'
 import { cartMotion } from './online/motion.js'
 import { stateCheck } from './online/wire.js'
 import { multiplayer } from './online/client.js'
@@ -347,6 +348,7 @@ async function openShop() {
   }
   const carts=cartMotion()
   const steering={x:0,z:0,dash:false}
+  let shop,entering=false
   let network,soloPick=0,liveMenu=false
   function reset(menu,testing=false,match=null){
     liveMenu=false
@@ -749,6 +751,16 @@ async function openShop() {
   function frame(now) {
     let dt=clamp((now-last)/1000,0,.25)
     last=now
+    if(shop?.render(renderer,dt)){
+      $('#hud').hidden=true
+      requestAnimationFrame(frame)
+      return
+    }
+    if(entering){
+      entering=false
+      $('#hud').hidden=false
+      for(const p of race.players)cast[p.id].label.hidden=!!p.out
+    }
     if(!guide.hidden || !reactions.hidden){
       if(!guide.hidden)powers.showcase(renderer,dt)
       else room.step(renderer,dt)
@@ -807,14 +819,23 @@ async function openShop() {
     }
     for(const drop of race.drops)if(!spills.has(drop))spill(drop)
   }
-  network=multiplayer({pool,preferences:()=>({character:soloPick,seconds}),
-    back(){selected=soloPick;reset(true)},
+  network=multiplayer({pool,
+    preview(players,seat){
+      shop??=storefront(studio,pool,scene)
+      $('#lobby').hidden=true
+      shop.update(players,seat)
+    },
+    preferences:()=>({character:soloPick,seconds}),
+    back(){entering=false;shop?.leave();selected=soloPick;reset(true)},
     begin(state,seat,left){
       selected=state.players.findIndex(p=>p.seat===seat)
       const match=networkRace(state.players,state.duration/HZ,state.seed)
       match.human=selected
       reset(false,false,match)
       reconcile(state)
+      if(left===3*HZ)shop?.start(state.players)
+      else shop?.leave()
+      entering=!!shop && left===3*HZ
       countdown=left
       mode=left?'countdown':'playing'
     },

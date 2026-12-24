@@ -34,6 +34,9 @@ test('only the host can start a friends race, with two or more unique shoppers',
   assert.equal(room.phase,'lobby')
   room.players=players
   game.action(room,host,{type:'start'})
+  assert.equal(room.phase,'lobby')
+  for(const p of players.slice(1))game.action(room,p,{type:'ready',ready:true})
+  game.action(room,host,{type:'start'})
   assert.equal(room.phase,'playing')
   assert.equal(game.race?.players.length,6)
   const wire=JSON.stringify(game.race)
@@ -41,6 +44,28 @@ test('only the host can start a friends race, with two or more unique shoppers',
     assert(!wire.includes(p.token))
     assert(!wire.includes(p.userId!))
   }
+})
+
+test('changing shopper or duration, disconnecting and becoming host clear readiness',()=>{
+  const {game,room,players}=makeRoom(3)
+  const [host,guest,third]=players
+  for(const p of players)game.assign(room,p,p.seat)
+  const ready=()=>game.action(room,guest,{type:'ready',ready:true})
+  ready()
+  assert.ok(game.ready.has(guest))
+  game.action(room,guest,{type:'ready',ready:false})
+  assert.ok(!game.ready.has(guest))
+  ready()
+  game.action(room,guest,{type:'pick-character',character:5})
+  assert.ok(!game.ready.has(guest))
+  ready()
+  game.action(room,host,{type:'duration',seconds:240})
+  assert.ok(!game.ready.has(guest))
+  ready()
+  game.action(room,third,{type:'ready',ready:true})
+  host.socket=third.socket=undefined
+  game.lobby(room)
+  assert.ok(!game.ready.has(guest) && !game.ready.has(third))
 })
 
 test('3 seconds of countdown, then exactly 60 seconds of server time, with no extra frames',()=>{

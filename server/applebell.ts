@@ -13,6 +13,7 @@ const send=(ws:WebSocket,msg:unknown)=>{if(ws.readyState===WebSocket.OPEN)ws.sen
 
 export class AppleMatch {
   seconds:number;
+  ready=new WeakSet<Player>();
   race?:ReturnType<typeof networkRace>;
   drivers:Player[]=[];
   countdown=countdownTicks;
@@ -32,26 +33,39 @@ export class AppleMatch {
   }
 
   lobby(r:Room){
-    const msg={type:'party',room:r.id,host:r.players.find(connected)?.seat,seconds:this.seconds,
+    const host=r.players.find(connected);
+    for(const p of r.players)if(!connected(p)||p===host)this.ready.delete(p);
+    const msg={type:'party',room:r.id,host:host?.seat,seconds:this.seconds,
       platform:!!r.platform,phase:r.platform?.phase,remaining:r.platform?Math.max(0,r.platform.deadline-Date.now()):0,
-      players:r.players.filter(p=>!p.forfeited).map(p=>({seat:p.seat,name:p.name,avatar:p.character,online:connected(p)}))};
+      players:r.players.filter(p=>!p.forfeited).map(p=>({seat:p.seat,name:p.name,avatar:p.character,online:connected(p),ready:this.ready.has(p)}))};
     for(const p of r.players)if(connected(p))send(p.socket!,msg);
   }
 
   action(r:Room,p:Player,msg:Record<string,unknown>){
     if(r.phase!=='lobby'||!connected(p))return;
+    if(msg.type==='ping'){
+      send(p.socket!,{type:'pong'});
+      return;
+    }
+    if(!r.platform && msg.type==='ready' && typeof msg.ready==='boolean' && p!==r.players.find(connected)){
+      if(msg.ready)this.ready.add(p);
+      else this.ready.delete(p);
+      this.lobby(r);
+    }
     if(msg.type==='pick-character'){
       if(r.platform && r.platform.phase!=='selecting')return;
       const id=msg.character;
       if(typeof id!=='number'||p.character===id)return;
       if(!available(r).includes(id)){send(p.socket!,{type:'pick-error',message:'Already taken. Pick another shopper.'});return;}
       p.character=id;
+      this.ready.delete(p);
       this.lobby(r);
       if(r.platform)this.setup(r,Date.now());
     }
     if(!r.platform && p===r.players.find(connected)){
-      if(msg.type==='start')this.start(r,Date.now());
+      if(msg.type==='start' && r.players.every(q=>q===p||!connected(q)||this.ready.has(q)))this.start(r,Date.now());
       if(msg.type==='duration' && (msg.seconds===60 || msg.seconds===240)){
+        if(this.seconds!==msg.seconds)this.ready=new WeakSet();
         this.seconds=msg.seconds;
         this.lobby(r);
       }

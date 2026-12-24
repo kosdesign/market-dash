@@ -11,16 +11,30 @@ const storage={
   save(value){try{sessionStorage.setItem(key,JSON.stringify(value))}catch{}}
 }
 
-export function multiplayer({pool,preferences,begin,back,count,frame,correct}){
+export function multiplayer({pool,preview,preferences,begin,back,count,frame,correct}){
   const overlay=$('#online'),form=$('#connectForm'),party=$('#party')
   const platform=!!(session||token)
   let ws,seat,room,resume,retry,deadline,attempt=0,playing=false,ended=false
+  let heartbeat,sent,awaiting=false
+  function probe(){
+    if(awaiting)$('#ping').textContent='Slow connection'
+    sent=performance.now()
+    awaiting=true
+    tell({type:'ping'})
+  }
+  function stopPing(){
+    clearInterval(heartbeat)
+    heartbeat=null
+    awaiting=false
+  }
   const status=text=>$('#roomStatus').textContent=text
   const tell=msg=>{if(ws?.readyState===1)ws.send(JSON.stringify(msg))}
   function screen(title,view){
     overlay.hidden=false
     $('#lobby').inert=true
     $('#roomTitle').textContent=title
+    overlay.classList.toggle('outside',view===party)
+    if(view!==party)stopPing()
     party.hidden=view!==party
     form.hidden=view!==form
     clearInterval(deadline)
@@ -32,6 +46,7 @@ export function multiplayer({pool,preferences,begin,back,count,frame,correct}){
     $('#nickname').focus()
   }
   function disconnect(){
+    stopPing()
     clearTimeout(retry)
     clearInterval(deadline)
     storage.save(null)
@@ -84,10 +99,9 @@ export function multiplayer({pool,preferences,begin,back,count,frame,correct}){
   const choices=pool.map((c,character)=>{
     const btn=document.createElement('button')
     btn.style.setProperty('--tone',c.color)
-    const image=new Image()
-    image.src=c.portrait
-    image.alt=''
-    btn.append(image,c.name)
+    const label=document.createElement('span')
+    label.textContent=c.name
+    btn.append(label)
     btn.onclick=()=>tell({type:'pick-character',character})
     $('#choices').append(btn)
     return btn
@@ -96,38 +110,61 @@ export function multiplayer({pool,preferences,begin,back,count,frame,correct}){
     screen(platform?'Naka Lite party':'Friends room',party)
     const host=msg.host===seat&&!platform
     const players=msg.players
-    $('#roster').classList.toggle('pair',platform && players.length===2)
     const current=players.find(p=>p.seat===seat)
     const waiting=msg.phase==='waiting'
+    // A previous Friends server can still serve the shared static build.
+    const supportsReady=typeof current?.ready==='boolean'
+    $('#ping').hidden=!supportsReady
+    if(supportsReady && !heartbeat){
+      $('#ping').textContent='Online'
+      probe()
+      heartbeat=setInterval(probe,3000)
+    }
     $('#invite').hidden=platform
     $('#copyCode').textContent=room
-    $('#roster').replaceChildren(...Array.from({length:platform?players.length:6},(_,i)=>{
-      const player=players[i],cell=document.createElement('div')
-      if(!player){cell.textContent='+ Open seat';return cell}
-      const pic=new Image(),who=document.createElement('div'),name=document.createElement('b'),role=document.createElement('small')
-      pic.src=(pool[player.avatar]||pool[i]).portrait
-      pic.alt=''
-      if(player.avatar===undefined)pic.style.opacity='.35'
-      name.textContent=player.name
-      cell.classList.toggle('me',player===current)
-      role.textContent=!player.online?'Offline':(player===current?'You · ':'')+
-        (platform?(player.avatar===undefined?'Choosing':'Ready'):player.seat===msg.host?'Host':'Online')
-      who.append(name,role)
-      cell.append(pic,who)
-      return cell
-    }))
+    preview(players,seat)
+    const roster=$('#roster')
+    roster.replaceChildren()
     choices.forEach((b,i)=>{
-      b.setAttribute('aria-pressed',String(i===current?.avatar))
-      b.disabled=waiting || players.some(p=>p!==current && p.avatar===i)
+      const player=players.find(p=>p.avatar===i)
+      const me=!!player && player===current
+      const captain=player && !platform && player.seat===msg.host
+      const ready=player && (platform||player.ready)
+      const tag=document.createElement('div')
+      tag.style.setProperty('--tone',pool[i].color)
+      if(player){
+        const name=document.createElement('b')
+        name.textContent=player.name
+        const role=document.createElement('small')
+        role.textContent=(me?'You · ':'')+(!player.online?'Offline':captain?'Host':ready?'✓ Ready':supportsReady?'Not ready':'Online')
+        tag.append(name,role)
+        tag.classList.toggle('me',me)
+        tag.classList.toggle('captain',!!captain)
+        tag.classList.toggle('confirmed',!!ready && player.online)
+      }else tag.textContent='Available'
+      roster.append(tag)
+      b.setAttribute('aria-pressed',String(me))
+      b.disabled=waiting || !!player && !me
+      b.setAttribute('aria-label',pool[i].name+' · '+tag.textContent)
     })
-    const total=players.filter(p=>p.online).length
+    const online=players.filter(p=>p.online)
+    const total=online.length
+    const pending=supportsReady?online.filter(p=>p.seat!==msg.host&&!p.ready).length:0
     $('#hostTools').hidden=!host
-    $('#hostStart').disabled=total<2
+    $('#hostStart').disabled=total<2||pending>0
+    const ready=$('#ready')
+    ready.hidden=host||platform||!supportsReady
+    ready.textContent=current?.ready?'Cancel ready':'Ready!'
+    ready.setAttribute('aria-pressed',String(!!current?.ready))
+    ready.onclick=()=>tell({type:'ready',ready:!current?.ready})
     for(const b of document.querySelectorAll('[data-time]'))b.setAttribute('aria-pressed',String(+b.dataset.time===msg.seconds))
-    if(!platform)return status(total<2?'Invite at least one friend to race.':
-      total+'/6 online  ·  '+msg.seconds/60+' min  ·  '+(host?'Start when everyone is ready.':'Waiting for the host to start.'))
+    if(!platform)return status(total<2?'Invite a friend to race!':total+'/6 online  ·  '+msg.seconds/60+' min  ·  '+
+      (pending?pending+' not ready':host?'Everyone is ready!':'Waiting for host'))
+    const unpicked=players.filter(p=>p.avatar===undefined)
+    $('#choosing').textContent=unpicked.map(p=>p.name+(p.online?'':' (offline)')).join(' · ')
+    $('#choosing').hidden=!unpicked.length
     const end=Date.now()+msg.remaining
-    const refresh=()=>status((waiting?'Waiting for your party': 'Race starts when everyone picks')+
+    const refresh=()=>status((waiting?'Waiting for your party': 'Pick a shopper to start')+
       '  ·  '+Math.max(0,Math.ceil((end-Date.now())/1000))+'s')
     refresh()
     deadline=setInterval(refresh,250)
@@ -159,14 +196,20 @@ export function multiplayer({pool,preferences,begin,back,count,frame,correct}){
         case 'error': case 'setup-cancelled':return error(msg.message)
         case 'pick-error':return status(msg.message)
         case 'joined':
+          ended=false
           attempt=0
           seat=msg.seat
           room=msg.room
           resume={type:'resume',room,token:msg.token}
           storage.save(resume)
           return
+        case 'pong':
+          if(awaiting)$('#ping').textContent='● Online  ·  '+Math.round(performance.now()-sent)+' ms'
+          awaiting=false
+          return
         case 'party':return lobby(msg)
         case 'race':
+          stopPing()
           clearInterval(deadline)
           overlay.hidden=true
           $('#lobby').inert=false
