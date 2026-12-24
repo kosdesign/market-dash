@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Applebell Market • Market Dash</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;place-items:center;color:#fff6df;background:#103737;font:700 16px/1.2 system-ui,sans-serif;user-select:none}
+main{width:min(100vw,177.77778dvh);aspect-ratio:16/9;position:relative;container-type:inline-size;overflow:hidden;touch-action:none;background:#ffedc7 url(data:image/webp;base64,HALL_IMAGE) center/100% 100%}
+canvas{display:block}
+#hud,footer,nav,#order,button,#points,#message{display:flex;align-items:center;gap:.46cqw}
+#hud,footer{position:absolute;left:1.35%;right:1.35%;z-index:2;justify-content:space-between;pointer-events:none}
+#hud{top:1.8%}footer{bottom:1.9%}
+button,#order,#points,#message,.label{font:850 1.45cqw/1.1 system-ui,sans-serif;border-radius:3cqw;background:#11453e;border:.19cqw solid #fff6d7;color:#fff9e6;padding:.57cqw 1cqw;box-shadow:0 .26cqw .1cqw #60281950}
+#order{padding:.34cqw .46cqw .34cqw 1cqw}#order span{border-radius:50%;background:#fff4d8;padding:.26cqw .33cqw;position:relative;font-size:1.87cqw}
+#order span.got{background:#7befba}#order span.paid::after{content:'✓';position:absolute;bottom:-.04cqw;right:-.08cqw;background:#11765d;border-radius:50%;font-size:1cqw;padding:.19cqw}
+button{pointer-events:auto;cursor:pointer;touch-action:none}button:hover{filter:brightness(1.14)}button[aria-pressed=false]{color:#17403d;background:#fff5e2}
+#points{font-variant-numeric:tabular-nums;background:#402951;font-size:1.6cqw;padding-inline:1.4cqw}#points b{color:#ffce51}
+#dash{background:#ffbd37;color:#52270d;font-weight:950;font-size:2cqw;min-width:10cqw;justify-content:center;padding:.87cqw 1.5cqw}#dash:disabled{background:#765876;color:white}
+#message{font-weight:700;font-size:1.15cqw}#message:empty{visibility:hidden}
+.label{position:absolute;pointer-events:none;z-index:1;transform:translate(-50%,-100%);padding:.18cqw .55cqw;font-size:1.2cqw;letter-spacing:-.04em;border-width:.14cqw}
+.label:after{content:'';position:absolute;bottom:-.47cqw;left:50%;transform:translateX(-50%);border:.41cqw solid transparent;border-bottom:0;border-top-color:#fff6d7}
+@media (orientation:portrait){body:after{content:'หมุนจอเป็นแนวนอนเพื่อเห็นสนามชัดขึ้น';position:absolute;top:13%}}
+</style>
+<main>
+<div id="hud">
+<div id="order"></div>
+<nav><div id="points"></div><button id="traffic" aria-pressed="true">รถอื่น</button><button id="reset" aria-label="เริ่มใหม่">↻</button></nav>
+</div>
+<footer><div role="status" id="message">กำลังเปิดร้าน…</div><button id="dash">» Dash</button></footer>
+</main>
