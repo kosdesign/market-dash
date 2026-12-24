@@ -1,11 +1,11 @@
 import * as T from 'three'
 import { marketMotion } from './motion.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { GOODS, PAD_W, PAD_D } from '../../shared/game.ts'
-import { WALK_SPEED } from '../../shared/powerups.ts'
+import { GOODS } from '../../shared/game.ts'
+import { createRace, tick, ranking, HZ, PARK, SECONDS, COOLDOWN, load as cargo, needs } from './race.js'
 
 const $ = s => document.querySelector(s)
-const view = $('main'), dash = $('#dash'), message = $('#message')
+const view = $('main'), dash = $('#dash')
 async function load(data) {
   const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0))
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
@@ -18,7 +18,13 @@ async function openShop() {
   renderer.setPixelRatio(Math.min(1.6, devicePixelRatio))
   renderer.toneMapping = T.NeutralToneMapping
   view.append(renderer.domElement)
-  new ResizeObserver(()=>renderer.setSize(view.clientWidth,view.clientHeight)).observe(view)
+  function resize(){
+    const parent=renderer.domElement.parentElement
+    renderer.setSize(parent.clientWidth,parent.clientHeight)
+  }
+  const observer=new ResizeObserver(resize)
+  observer.observe(view)
+  observer.observe($('#stage'))
   // Same 36 mm sensor, 56.7 mm lens and 16:9 gate as the Blender render.
   const camera = new T.PerspectiveCamera(2*Math.atan(20.25/113.4)*180/Math.PI,16/9,.1,100)
   const angle = 38.1*Math.PI/180
@@ -61,188 +67,481 @@ async function openShop() {
   shadow(scene,14.26,10.87,7.62,7.44,.251)
   for(const {obj} of goods)shadow(obj,.11,.07,1.95,1.77,-.003)
   const tagPoint=new T.Vector3()
-  function shopper({scene:model, animations},name,accent) {
+  function project(el,x,y,z) {
+    tagPoint.set(x,y,z).project(camera)
+    el.style.left=(tagPoint.x+1)*50+'%'
+    el.style.top=Math.max(13.65,(1-tagPoint.y)*50)+'%'
+  }
+  function ring(parent,r,w,color,y) {
+    const mesh=new T.Mesh(new T.RingGeometry(r-w,r,56),new T.MeshBasicMaterial({color}))
+    mesh.position.y=y
+    mesh.rotation.x=-Math.PI/2
+    parent.add(mesh)
+    return mesh
+  }
+
+  // Render the actual models for the selector, scoreboard and shopping list.
+  const studio=new T.Scene()
+  studio.add(key.clone(),fill.clone(),new T.HemisphereLight(0xfffdf6,0xffdec8,1.82))
+  renderer.setSize(168,168,false)
+  function icon(obj,size,height) {
+    const cam=new T.OrthographicCamera(-size,size,size,-size,.1,20)
+    cam.position.set(-1.56,height+1.28,6)
+    cam.lookAt(0,height,0)
+    studio.add(obj)
+    renderer.render(studio,cam)
+    const src=renderer.domElement.toDataURL()
+    studio.remove(obj)
+    return src
+  }
+  const templates=GOODS.map((_,i)=>{
+    const copy=goods.find(g=>g.type===i).item.clone()
+    copy.position.set(0,0,0)
+    copy.scale.setScalar(1)
+    copy.name='Groceries'
+    return copy
+  })
+  const icons=templates.map((mesh,i)=>icon(mesh,[.69,.86,.74,.79,.68,.71][i],i===1?.17:.04))
+  const stock=goods.map(g=>({type:g.type,x:g.obj.position.x,z:g.obj.position.z}))
+  const targets=goods.map(g=>ring(g.obj,1.04,.089,0xfff369,.063))
+
+  function shopper({scene:model,animations},name,color,offset) {
     const anchor=new T.Group()
     scene.add(anchor)
-    anchor.add(model)
-    model.position.z=-.53
-    model.scale.setScalar(1.11)
-    shadow(anchor,0,-.46,2.07,1.85,.006)
-    shadow(anchor,0,.83,1.73,1.86,.007)
     model.traverse(o=>{
-      if (!o.isMesh) return
+      if(!o.isMesh)return
       o.frustumCulled=false
       o.material.side=T.DoubleSide
     })
+    const portrait=icon(model,name==='Miso'?.87:.769,1.48)
     const mixer=new T.AnimationMixer(model)
     const actions=Object.fromEntries(animations.map(a=>[a.name,mixer.clipAction(a)]))
-    let active
-    const label=document.createElement('span')
-    label.className='label';label.textContent=name;label.style.background=accent;view.append(label)
-    function step(x,z,yaw,pose,dt) {
-      if(actions[pose]!==active){
-        active?.fadeOut(.11)
-        active=actions[pose].reset().fadeIn(.11).play()
-      }
-      anchor.position.set(x,.304,z);anchor.rotation.y=yaw
-      mixer.update(dt)
-      tagPoint.set(x-.53*Math.sin(yaw),3.10,z-.53*Math.cos(yaw)).project(camera)
-      label.style.left=(tagPoint.x+1)*50+'%';label.style.top=(1-tagPoint.y)*50+'%'
+    const cart=model.getObjectByName('Cart')
+    const originals=['Apple_Prop','Baguette_Prop'].map(n=>model.getObjectByName(n))
+    const bag=new T.Group()
+    bag.rotation.x=Math.PI/2
+    cart.add(bag)
+    anchor.add(model)
+    model.position.z=-.68
+    model.scale.setScalar(1.11)
+    shadow(anchor,0,-.54,2.07,1.85,.006)
+    shadow(anchor,0,.81,1.73,1.86,.007)
+    const focus=new T.Group()
+    anchor.add(focus)
+    ring(focus,1.19,.07,0x093f3e,.026)
+    ring(focus,1.12,.065,0xfffeea,.026)
+    ring(focus,1.055,.084,0xffcc18,.026)
+    const shield=ring(anchor,1.32,.095,0x3deaff,.029)
+    const label=document.createElement('div')
+    label.className='name'
+    label.style.setProperty('--color',color)
+    const title=document.createElement('span'),bar=document.createElement('i')
+    label.append(title,bar)
+    view.append(label)
+    const seat=document.createElement('button')
+    seat.className='seat'
+    seat.style.setProperty('--color',color)
+    seat.innerHTML='<img alt="" src="'+portrait+'">'+name
+    $('#cast').append(seat)
+    const face=document.createElement('div')
+    face.className='face'
+    face.style.setProperty('--color',color)
+    face.innerHTML='<img alt="'+name+'" src="'+portrait+'"><b>0</b>'
+    $('#pause').before(face)
+    let active,cheer=0
+    function reset(menu) {
+      mixer.stopAllAction()
+      active=null
+      cheer=0
+      originals.forEach(o=>o.visible=menu)
+      bag.clear()
     }
-    return {anchor,model,label,name,accent,step}
+    function step(p,pose,dt,me) {
+      if(cheer>0 && pose==='Idle')pose='Celebrate'
+      cheer=Math.max(0,cheer-dt)
+      if(actions[pose]!==active){
+        const old=active
+        active=actions[pose].reset().play()
+        if(old)active.crossFadeFrom(old,.12,false)
+        else if(pose==='Idle')active.time=offset
+      }
+      active.timeScale=pose==='Dash'?2.4:pose==='Hit'?2.3:pose==='Checkout'?1.4:pose==='Celebrate' && cheer>0?1.6:1
+      mixer.update(dt)
+      anchor.position.set(p.x,.304,p.z)
+      anchor.rotation.y=p.yaw
+      // The chassis leans out while velocity catches up to a steering change.
+      model.rotation.z=p.turn*.12
+      model.position.x=-p.turn*.13
+      model.position.y=p.bump ? .093*Math.sin(Math.PI*p.bump/19) : 0
+      focus.visible=me
+      shield.visible=p.shield>0
+      shield.scale.setScalar(1+.04*Math.sin(p.shield*.3))
+      label.classList.toggle('me',me)
+      title.textContent=me?'YOU':name
+      bar.hidden=!p.parked
+      if(p.parked)bar.style.setProperty('--progress',p.parked/PARK*100+'%')
+      project(label,p.x-.68*Math.sin(p.yaw),3.12+(cheer>0?.36:0),p.z-.68*Math.cos(p.yaw))
+    }
+    return {anchor,name,color,seat,face,portrait,bag,reset,step,label,cheer:()=>{cheer=1.83}}
   }
   const cast=[
-    shopper(mochi,'Mochi','#076653'), shopper(pip,'Pip','#cf4218'),
-    shopper(boba,'Boba','#2156bc'), shopper(miso,'Miso','#c52464')
+    shopper(mochi,'Mochi','#06765c',0),shopper(pip,'Pip','#d94b19',.68),
+    shopper(boba,'Boba','#275dbe',1.33),shopper(miso,'Miso','#c82b65',1.94)
   ]
-  let player=cast[0], props
-  const others=[cast[1],cast[3],cast[2]]
-  const ring=new T.Group()
-  for(const [rad,color] of [[1.15,0x075456],[1.08,0xfffbea],[1.01,0x38f2b5]]){
-    const r=new T.Mesh(new T.RingGeometry(rad-.071,rad,48),new T.MeshBasicMaterial({color}))
-    r.position.y=.026;r.rotation.x=-Math.PI/2;ring.add(r)
-  }
-  const carton=new T.Group()
-  for(const [radius,h,y,color] of [[.155,.52,0,0xfffafa],[.158,.2,.008,0x5ccfff],[.115,.1,.3,0x286ac6]]){
-    const part=new T.Mesh(new T.CylinderGeometry(radius,radius,h,16),new T.MeshStandardMaterial({color}))
-    part.position.y=y;carton.add(part)
-  }
-  carton.position.set(.225,.173,.71);carton.rotation.x=Math.PI/2
-  const select=$('#character')
-  for(const {name} of cast)select.add(new Option(name,name))
-  function showTraffic(show){
-    for(const o of others){
-      o.anchor.visible=show
-      o.label.hidden=!show
+  renderer.setSize(view.clientWidth,view.clientHeight)
+  const idle=[
+    {x:9.35,z:14.37,yaw:.56},{x:18.75,z:8.96,yaw:-.79},
+    {x:19.64,z:14.21,yaw:-.62},{x:8.55,z:8.86,yaw:.56}
+  ]
+  const cues=$('#cue'),dialog=$('#dialog'),timer=$('#timer'),tip=$('#tip')
+  const toast=$('#toast'),stick=$('#stick'),screen=renderer.domElement
+  const keys=new Set()
+  let champions=[], race, mode, selected=0, seconds=SECONDS, countdown=0, accumulator=0
+  let pausedFrom,drag,dx=0,dz=0,wantDash=false,noticeEnd=0,lastList=''
+  let last=performance.now()
+  const spills=new Map(),slots=new Map()
+  const dust=[]
+  const puff=new T.SphereGeometry(1,7,5)
+  const snow=new T.MeshBasicMaterial({color:0xfff4cd})
+  const spark=new T.MeshBasicMaterial({color:0xffc01f})
+  function burst(x,z,count,hard) {
+    for(let i=0;i<count;i++){
+      const a=i/count*Math.PI*2+Math.random()
+      const mesh=new T.Mesh(puff,hard && i%2?spark:snow)
+      scene.add(mesh)
+      mesh.position.set(x,.42+Number(hard)*.47,z)
+      dust.push({mesh,age:0,x:Math.sin(a),z:Math.cos(a),hard})
     }
-    $('#traffic').setAttribute('aria-pressed',String(show))
   }
-  function choose(next){
-    if(player!==next){
-      others[others.indexOf(next)]=player
-      props.forEach(o=>o.visible=true)
-      player.label.textContent=player.name
-      player=next
+  function debris(dt) {
+    for(let i=dust.length-1;i>=0;i--){
+      const d=dust[i], t=d.age+=dt*(d.hard?2.15:3.6)
+      if(t>=1){
+        scene.remove(d.mesh)
+        dust.splice(i,1)
+        continue
+      }
+      const speed=d.hard?3.6:1.2
+      d.mesh.position.x+=d.x*speed*dt
+      d.mesh.position.z+=d.z*speed*dt
+      d.mesh.position.y=d.hard?.73+4*t*(1-t):.42+t*.37
+      d.mesh.scale.setScalar((1-t)*(d.hard?.23:.14))
     }
-    player.anchor.add(ring)
-    player.label.textContent='YOU'
-    player.label.hidden=false
-    player.anchor.visible=true
-    showTraffic($('#traffic').getAttribute('aria-pressed')==='true')
-    select.value=player.name
-    select.style.backgroundColor=player.accent
-    const model=player.model
-    model.getObjectByName('Cart').add(carton)
-    props=[model.getObjectByName('Apple_Prop'),carton,model.getObjectByName('Baguette_Prop')]
-    refresh()
   }
-  select.onchange=()=>{ choose(cast[select.selectedIndex]); select.blur() }
-  const order=[0,2,3],bag=new Set(),paid=new Set(),keys=new Set()
-  let x,z,yaw,cooldown,boost,parked,drag,dx,dz,wantDash,time
-  function refresh() {
-    $('#order').replaceChildren('รายการ',...order.map((k,i)=>{
-      props[i].visible=bag.has(k)
-      const el=document.createElement('span')
-      el.className=paid.has(k)?'got paid':bag.has(k)?'got':''
-      el.textContent=GOODS[k][1];return el
-    }))
-    $('#points').innerHTML='<b>★</b> '+(paid.size===3?50:paid.size*10)
+  function show(text,sec=1.35) {
+    toast.textContent=text
+    noticeEnd=race.tick+HZ*sec
   }
-  function release(){drag=null;dx=dz=0;keys.clear();wantDash=false}
-  function reset(){
+  function pickup(p,slot,source) {
+    const bag=cast[p.id].bag
+    const i=p.order.indexOf(slot)
+    const prop=templates[slot.type].clone()
+    prop.scale.setScalar([.39,.47,.48,.35,.38,.39][slot.type])
+    prop.position.set(i%2?.194:-.194,.656,i<2?-.211:.211)
+    prop.rotation.z=i%2?-.14:.14
+    bag.add(prop)
+    slots.set(slot,prop)
+    const g=source.owner===undefined ? goods[race.goods.indexOf(source)] : spills.get(source)
+    if(g)motion.collect(g,prop)
+    if(p.id===selected && source.owner!==undefined)show('เก็บของที่ตกได้แล้ว!')
+  }
+  const markerSource=ring(new T.Group(),.66,.09,0x43deff,.02)
+  function spill(drop){
+    const root=new T.Group()
+    const item=templates[drop.type].clone()
+    item.scale.setScalar(.74)
+    root.add(item)
+    const marker=markerSource.clone()
+    marker.material=markerSource.material.clone()
+    root.add(marker)
+    scene.add(root)
+    spills.set(drop,{root,item,marker})
+  }
+  function syncSpills(){
+    for(const [g,s] of spills){
+      if(!race.drops.includes(g)){s.marker.material.dispose();scene.remove(s.root);spills.delete(g);continue}
+      const u=clamp(1-(g.ready-race.tick)/24,0,1)
+      s.root.position.set(T.MathUtils.lerp(g.fromX,g.x,u),.29,T.MathUtils.lerp(g.fromZ,g.z,u))
+      s.item.position.y=.5+u*(1-u)*5+.09*Math.sin(race.tick*.13)
+      s.item.rotation.y=u*7+race.tick*.042
+      s.marker.visible=u>=1
+      s.marker.material.color.setHex(race.tick<g.unlock?0x43deff:0xffcc36)
+      s.root.scale.setScalar(clamp((g.end-race.tick)/18,0,1))
+    }
+    for(const [slot,prop] of slots)if(slot.state!=='cart'){
+      prop.removeFromParent()
+      slots.delete(slot)
+    }
+  }
+  function events(){
+    for(const e of race.events){
+      const {p}=e
+      if(e.kind==='pickup')pickup(p,e.slot,e.source)
+      if(e.kind==='dash')burst(p.x,p.z,6,false)
+      if(e.kind==='impact'){
+        burst((e.a.x+e.b.x)/2,(e.a.z+e.b.z)/2,e.hard?12:4,e.hard)
+        if(e.hard && [e.a.id,e.b.id].includes(selected))show('ชนแล้ว!',.63)
+      }
+      if(e.kind==='spill'){
+        spill(e.drop)
+        if(p.id===selected)show('ของหล่น!  '+GOODS[e.drop.type][1]+'  รีบเก็บคืน')
+        else if(race.players[selected].bump && !race.players[selected].hit)show(cast[p.id].name+' ทำ '+GOODS[e.drop.type][1]+' หล่น')
+      }
+      if(e.kind==='pay'){
+        motion.pay(p.lane)
+        cast[p.id].face.animate([{scale:1},{scale:1.24},{scale:1}],{duration:460})
+        if(p.id===selected)show('+'+e.gain+' คะแนน'+(e.complete?'  •  ครบใบ! รับใบใหม่':'  •  ส่งของแล้ว'))
+      }
+    }
+    race.events.length=0
+  }
+
+  function release() {
+    drag=null
+    stick.hidden=true
+    dx=dz=0
+    keys.clear()
+    wantDash=false
+  }
+  function reset(menu){
+    if(champions.length){
+      for(const c of champions)scene.add(c.anchor)
+      champions=[]
+      view.append(screen)
+      resize()
+    }
+    $('#victory').hidden=true
+    for(const c of cast)c.label.hidden=false
+    release()
+    race=createRace(stock,pads,selected,seconds)
+    accumulator=noticeEnd=0
+    last=performance.now()
+    lastList=''
     motion.reset()
-    release();bag.clear();paid.clear()
-    x=10.41;z=14.02;yaw=.61;time=cooldown=boost=parked=0
-    for(const g of goods){g.delay=0;g.obj.visible=true}
-    choose(player)
+    for(const s of spills.values()){
+      scene.remove(s.root)
+      s.marker.material.dispose()
+    }
+    spills.clear()
+    slots.clear()
+    debris(1)
+    goods.forEach(g=>g.delay=0)
+    cast.forEach(c=>c.reset(menu))
+    $('#hud').hidden=menu
+    $('#lobby').hidden=!menu
+    dialog.hidden=true
+    toast.hidden=true
+    mode=menu?'menu':'countdown'
+    countdown=3*HZ
+    document.activeElement.blur()
   }
-  $('#traffic').onclick=()=>showTraffic(!others[0].anchor.visible)
-  $('#reset').onclick=reset
-  dash.onpointerdown=()=>wantDash=true
+  function choose(index){
+    if(mode==='menu')cast[index].cheer()
+    selected=index
+    cast.forEach((c,i)=>c.seat.setAttribute('aria-pressed',String(i===selected)))
+  }
+  function pause(){
+    if(mode==='paused'){
+      mode=pausedFrom
+      last=performance.now()
+      dialog.hidden=true
+      document.activeElement.blur()
+      return
+    }
+    if(mode!=='playing' && mode!=='countdown')return
+    release()
+    pausedFrom=mode
+    mode='paused'
+    $('#title').textContent='พักเกม'
+    $('#details').innerHTML='หยิบของตามใบสั่ง จอดที่ PAY 1 วินาที<br>ชิ้นละ 10 คะแนน ครบใบเพิ่มอีก 20<br>พุ่งชนให้ของหล่นได้เมื่ออยู่นอกช่อง PAY'
+    $('#results').hidden=true
+    $('#primary').textContent='เล่นต่อ'
+    dialog.hidden=false
+  }
+  const victoryCam=new T.OrthographicCamera(-2.24,2.24,2.24,-2.24,.1,25)
+  victoryCam.position.set(-.2,3.61,9)
+  victoryCam.lookAt(-.2,1.61,0)
+  function victory(dt) {
+    champions.forEach((c,i)=>{
+      const spacing=champions.length===1?0:2.86
+      c.step({x:spacing*(i-(champions.length-1)/2),z:0,yaw:.56,turn:0},'Celebrate',dt,false)
+    })
+    renderer.render(studio,victoryCam)
+  }
+  function finish(){
+    release()
+    mode='finished'
+    const list=ranking(race),winners=list.filter(o=>o.rank===1)
+    const rank=list.find(o=>o.p.id===selected).rank
+    champions=winners.map(({p})=>cast[p.id])
+    for(const c of champions){
+      c.reset(true)
+      studio.add(c.anchor)
+    }
+    victoryCam.zoom=4.48/(4.48+2.86*(champions.length-1))
+    victoryCam.updateProjectionMatrix()
+    $('#victory strong').textContent=champions.length>1?'★ WINNERS ★':'★ WINNER ★'
+    for(const c of cast)c.label.hidden=true
+    $('#victory').hidden=false
+    $('#hud').hidden=true
+    $('#stage').append(screen)
+    $('#medal').textContent=winners.map(w=>cast[w.p.id].name).join(' + ')
+    $('#title').textContent=winners.length>1?'ชนะร่วมกัน!':rank===1?'คุณชนะ!':cast[winners[0].p.id].name+' ชนะ!'
+    $('#details').textContent='คุณได้อันดับ '+rank+'  •  '+race.players[selected].score+' คะแนน'
+    $('#results').innerHTML='<tr><th>อันดับ</th><th>นักช้อป</th><th>ครบใบ</th><th>ส่งแล้ว</th><th>คะแนน</th></tr>'+
+      list.map(({p,rank})=>{
+        const c=cast[p.id],me=selected===p.id
+        return '<tr class="'+(me?'me':'')+'"><td>'+rank+'</td><td><div><img alt="" src="'+c.portrait+'">'+c.name+
+          (me?' (คุณ)':'')+'</div></td><td>'+p.orders+'</td><td>'+p.items+' ชิ้น</td><td>'+p.score+'</td></tr>'
+      }).join('')
+    $('#results').hidden=false
+    $('#primary').textContent='เล่นอีกครั้ง'
+    dialog.hidden=false
+    resize()
+    $('#primary').focus({preventScroll:true})
+  }
+  cast.forEach((c,i)=>c.seat.onclick=()=>choose(i))
+  const lengths=document.querySelectorAll('[data-sec]')
+  for(const btn of lengths)btn.onclick=()=>{
+    seconds=Number(btn.dataset.sec)
+    for(const b of lengths)b.setAttribute('aria-pressed',String(btn===b))
+  }
+  $('#start').onclick=()=>reset(false)
+  $('#home').onclick=()=>reset(true)
+  $('#primary').onclick=()=>mode==='paused'?pause():reset(false)
+  $('#pause').onclick=pause
   window.onblur=release
+  document.onvisibilitychange=()=>{
+    if(document.hidden && (mode==='playing'||mode==='countdown'))pause()
+  }
   window.onkeydown=e=>{
-    if(e.target===select)return
-    if(/^Digit[1-4]$/.test(e.code) && !e.repeat)choose(cast[Number(e.code.at(-1))-1])
-    if(e.code==='Space'){e.preventDefault();if(!e.repeat)wantDash=true}
-    if(e.code==='KeyR')reset()
+    if(e.code==='Escape' || e.code==='KeyP'){
+      if(!e.repeat)pause()
+      return
+    }
+    if(mode==='menu' && /^Digit[1-4]$/.test(e.code))choose(Number(e.code.at(-1))-1)
+    if(e.code==='Enter' && !e.repeat && mode==='menu'){
+      e.preventDefault()
+      reset(false)
+      return
+    }
+    if(e.code==='Enter' && !e.repeat && e.target.tagName!=='BUTTON'){
+      if(mode==='finished')reset(false)
+      else if(mode==='paused')pause()
+    }
+    if(mode!=='playing' && mode!=='countdown')return
+    if(e.code.startsWith('Arrow') || e.code==='Space')e.preventDefault()
+    if(e.code==='Space' && !e.repeat && mode==='playing' && !dash.disabled)wantDash=true
     keys.add(e.code)
   }
   window.onkeyup=e=>keys.delete(e.code)
-  const screen=renderer.domElement
-  screen.onpointerdown=e=>{drag=e;screen.setPointerCapture(e.pointerId)}
+  dash.onpointerdown=e=>{e.preventDefault();if(mode==='playing' && !dash.disabled)wantDash=true}
+  screen.onpointerdown=e=>{
+    if(drag || !['playing','countdown'].includes(mode))return
+    drag=e
+    screen.setPointerCapture(e.pointerId)
+    stick.hidden=false
+    stick.style.left=e.offsetX+'px'
+    stick.style.top=e.offsetY+'px'
+    stick.firstElementChild.style.transform=''
+  }
   screen.onpointermove=e=>{
     if(e.pointerId!==drag?.pointerId)return
-    dx=e.clientX-drag.clientX;dz=e.clientY-drag.clientY
-    if(Math.hypot(dx,dz)<6)dx=dz=0
+    const x=e.clientX-drag.clientX,z=e.clientY-drag.clientY
+    const d=Math.hypot(x,z)
+    dx=d>6?x/d:0
+    dz=d>6?z/d:0
+    stick.firstElementChild.style.transform='translate('+dx*52+'%,'+dz*52+'%)'
   }
-  screen.onlostpointercapture=()=>{drag=null;dx=dz=0}
+  screen.onlostpointercapture=()=>{drag=null;dx=dz=0;stick.hidden=true}
   const pressed=(a,b)=>Number(keys.has(a)||keys.has(b))
-  const laneAtCart=()=>pads.findIndex(p=>Math.abs(x-p.x)<PAD_W/2 && Math.abs(z-p.z)<PAD_D/2)
-  function exclude(cx,cz,r) {
-    const d=Math.hypot(x-cx,z-cz)
-    if(d<r && d>0){x=cx+(x-cx)*r/d;z=cz+(z-cz)*r/d}
-  }
-  function move(dist) {
-    const vx=Math.sin(yaw),vz=Math.cos(yaw)
-    x+=dist*vx;z+=dist*vz
-    x=clamp(x,1.55,26.45);z=clamp(z,3.29,18.37)
-    // Round scale and angled bakery and paper trolleys.
-    exclude(14,10.73,3.56)
-    for (const side of [-1,1]){
-      const u=14+11.54*side
-      const along=clamp(.602*(x-u)-.799*side*(z-12.42),-1.14,1.14)
-      exclude(u+.602*along,12.42-.799*along*side,2.18)
-      exclude(14+12.9*side,18.99,1.97)
+  function hud(p) {
+    const list=p.orders+' '+p.order.map(s=>s.type+s.state).join()
+    if(lastList!==list){
+      lastList=list
+      $('#order').innerHTML='<div id="list">ใบที่ '+(p.orders+1)+'<small>ครบใบ +20</small></div>'+
+        p.order.map(s=>'<div class="cart '+(s.state==='cart'?'carted':s.state)+'"><img src="'+icons[s.type]+
+          '" alt="'+GOODS[s.type][0]+' '+s.state+'"></div>').join('')
+    }
+    const sec=Math.ceil((race.duration-race.tick)/HZ)
+    timer.textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')
+    timer.style.setProperty('--left',(1-race.tick/race.duration)*100+'%')
+    timer.classList.toggle('low',sec<=30)
+    for(const {p,rank} of ranking(race)){
+      const f=cast[p.id].face
+      f.classList.toggle('me',p.id===selected)
+      f.style.order=rank-5
+      f.lastChild.textContent=p.score
+    }
+    const held=cargo(p).length
+    tip.textContent=p.parked?'กำลังส่งของ  '+Math.floor(100*p.parked/PARK)+'%':
+      p.lane>=0 && held?'ปล่อยปุ่มเพื่อส่งของ':!p.order.some(s=>s.state==='need')?'ครบแล้ว! จอดที่ PAY 1 วินาที':
+      held?'ในรถ '+held+' ชิ้น  ·  เก็บต่อหรือจอดส่งที่ PAY':'เก็บของตามใบสั่ง  ·  จอดส่งที่ PAY'
+    toast.hidden=race.tick>=noticeEnd
+    dash.disabled=!!p.cooldown || p.lane>=0 || mode!=='playing'
+    dash.style.setProperty('--charge',p.cooldown?(1-p.cooldown/COOLDOWN)*100+'%':'0%')
+    dash.firstChild.textContent=p.lane>=0?'เขต PAY':p.cooldown?(p.cooldown/HZ).toFixed(1)+' s':'» Dash'
+    cues.hidden=countdown===0 && race.tick>36
+    const cue=countdown?String(Math.ceil(countdown/HZ)):'GO!'
+    if(cues.textContent!==cue){
+      cues.textContent=cue
+      cues.animate([{scale:1.24,opacity:.5},{scale:.94},{scale:1,opacity:1}],{duration:280})
     }
   }
-  reset()
-  let last=performance.now()
-  function frame(now) {
-    const dt=Math.min(.075,(now-last)/1000)
-    last=now;time+=dt
-    const u=dx+pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')
-    const v=dz+pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp')
-    const moving=u||v
-    if(moving && boost<=0)yaw=Math.atan2(u,v)
-    if(wantDash && !cooldown && laneAtCart()<0){boost=.3;cooldown=5}
-    wantDash=false
-    cooldown=Math.max(0,cooldown-dt)
-    const fast=Math.min(boost,dt)
-    move(WALK_SPEED*(2*fast+(moving?dt-fast:0)))
-    boost=Math.max(0,boost-dt)
-    for(const g of goods){
-      g.delay=Math.max(0,g.delay-dt)
-      if(!g.delay && order.includes(g.type) && !paid.has(g.type) && !bag.has(g.type) &&
-         Math.hypot(x-g.obj.position.x,z-g.obj.position.z)<.95){
-        bag.add(g.type);g.delay=3;refresh()
-        motion.collect(g,()=>props[order.indexOf(g.type)])
+
+  function advance(dt) {
+    accumulator+=dt*HZ
+    while(accumulator>=1 && !race.finished){
+      accumulator--
+      if(countdown){
+        if(!--countdown)mode='playing'
+        continue
       }
+      tick(race,{
+        x:dx+pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft'),
+        z:dz+pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp'),
+        dash:wantDash
+      })
+      wantDash=false
+      events()
     }
-    const lane=laneAtCart()
-    parked=lane>=0 && !moving && !fast && bag.size ? parked+dt:0
-    if(parked>=1){
-      motion.pay(lane)
-      for(const k of bag)paid.add(k)
-      bag.clear();parked=0;refresh()
+    if(race.finished){timer.textContent='0:00';finish()}
+  }
+  function frame(now) {
+    const dt=clamp((now-last)/1000,0,.25)
+    last=now
+    if(mode==='playing' || mode==='countdown')advance(dt)
+    if(mode==='finished')victory(dt)
+    else if(mode!=='paused'){
+      const menu=mode==='menu', local=race.players[selected]
+      for(const p of race.players) {
+        const me=p.id===selected
+        const moving=Math.hypot(p.vx,p.vz)>.25
+        const pose=menu?'Idle':p.hit?'Hit':p.dash?'Dash':p.parked?'Checkout':moving?'Run':'Idle'
+        cast[p.id].step(menu?{...p,...idle[p.id]}:p,pose,dt,me)
+        if(p.dash || (Math.abs(p.turn)>.48 && moving))burst(p.x,p.z,1,false)
+      }
+      goods.forEach((g,i)=>{
+        g.delay=(race.goods[i].ready-race.tick)/HZ
+        targets[i].visible=!menu && g.delay<=0 && needs(local,g.type)
+      })
+      syncSpills()
+      debris(dt)
+      const behind=!menu && local.z<centerZ && local.z>4.8 && Math.abs(local.x-14)<2.3
+      motion.step(dt,behind,local.lane,local.parked/PARK)
+      if(!menu)hud(local)
+      renderer.render(scene,camera)
     }
-    const complete=paid.size===3
-    message.textContent=complete?'ครบแล้ว! กด ↻ เพื่อเล่นอีกครั้ง':parked?'กำลังจ่ายเงิน '+Math.floor(parked*100)+'%':
-      paid.size+bag.size===3?'จอดที่ช่อง PAY 1 วินาที':bag.size?'เก็บต่อ หรือจอดส่งที่ช่อง PAY':'ลาก / WASD เพื่อเข็นรถ · Space พุ่ง'
-    dash.disabled=!!cooldown
-    dash.textContent=cooldown?cooldown.toFixed(1)+' s':'» Dash'
-    player.step(x,z,yaw,boost?'Dash':moving?'Run':complete?'Celebrate':parked?'Checkout':'Idle',dt)
-    // Three looping paths are for readability tests only.
-    if(others[0].anchor.visible){
-      const a=time*.59
-      others[0].step(19.95-2.55*Math.cos(a),7.73+1.88*Math.sin(a),Math.atan2(2.55*Math.sin(a),1.88*Math.cos(a)),'Run',dt)
-      others[1].step(8.41+2.23*Math.sin(a),9.14-1.33*Math.cos(a),Math.atan2(2.23*Math.cos(a),1.33*Math.sin(a)),'Run',dt)
-      others[2].step(18.66-2.48*Math.sin(a),14.77+1.13*Math.cos(a),Math.atan2(-2.48*Math.cos(a),-1.13*Math.sin(a)),'Run',dt)
-    }
-    const behind=z<10.73 && z>5.05 && Math.abs(x-14)<2.07
-    motion.step(dt,behind,lane,parked)
-    renderer.render(scene,camera)
     requestAnimationFrame(frame)
   }
+  const centerZ=10.73
+  choose(0)
+  reset(true)
+  $('#loading').hidden=true
   requestAnimationFrame(frame)
 }
-openShop().catch(e=>{message.textContent=e.message;console.error(e)})
+openShop().catch(e=>{
+  $('#loading').hidden=false
+  $('#loading').textContent=e.message
+  console.error(e)
+})
