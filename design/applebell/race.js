@@ -137,16 +137,32 @@ function drive(r,p,input){
     const delta=wrap(heading-p.yaw)
     p.yaw=wrap(p.yaw+clamp(delta,-.26,.26))
     p.turn+=.19*(clamp(delta,-1,1)-p.turn)
-    // Lateral inertia survives a sharp turn. Releasing the controls brakes faster.
-    const response=len ? .15 : .34
+    // A loaded cart needs a little more room to start and stop. Scrub
+    // lateral velocity more slowly, especially after a fast change of course.
+    const weight=load(p).length
+    const response=len ? .15-.008*weight : .34-.012*weight
     const speed=WALK_SPEED*(p.slow?ICE_SLOW_MULTIPLIER:p.speed?SPEED_MULTIPLIER:1)/Math.max(1,len)
-    p.vx+=(input.x*speed-p.vx)*response
-    p.vz+=(input.z*speed-p.vz)*response
+    const side=len?(input.z*p.vx-input.x*p.vz)/len:0
+    const slip=len?side*(.023+.006*weight)/len:0
+    p.vx+=(input.x*speed-p.vx)*response+slip*input.z
+    p.vz+=(input.z*speed-p.vz)*response-slip*input.x
     if(!len && Math.hypot(p.vx,p.vz)<.09)p.vx=p.vz=0
   }
   p.x+=p.vx/HZ
   p.z+=p.vz/HZ
+  const vx=p.vx,vz=p.vz
   confine(p)
+  const loss=Math.hypot(p.vx-vx,p.vz-vz)
+  if(loss>3.65 && !p.bump){
+    const nx=(p.vx-vx)/loss,nz=(p.vz-vz)/loss
+    p.bump=16
+    const hard=loss>6.8
+    if(hard){
+      p.vx+=nx*1.88
+      p.vz+=nz*1.88
+    }
+    r.events.push({kind:'wall',p,nx,nz,hard})
+  }
   p.lane=laneAt(r,p)
   if(p.lane>=0)p.dash=0
 }
@@ -186,14 +202,16 @@ function collide(r,a,b) {
     if(locked(p))continue
     p.x+=sign*nx*depth*.5
     p.z+=sign*nz*depth*.5
-    const impulse=Math.max(0,closing)*.64
+    // Bounce the charging cart back along the contact normal. Preserve the
+    // tangential component so a glancing hit can still slide past.
+    const impulse=Math.max(0,closing)*((hardA||hardB) ? 1.14 : .64)
     p.vx+=sign*nx*impulse
     p.vz+=sign*nz*impulse
     confine(p)
   }
   if(hardA || hardB || (closing>2.1 && !a.bump && !b.bump)){
     a.bump=b.bump=19
-    r.events.push({kind:'impact',a,b,hard:hardA||hardB})
+    r.events.push({kind:'impact',a,b,nx,nz,hard:hardA||hardB})
   }
   if(hardA)knock(r,b,nx,nz)
   if(hardB)knock(r,a,-nx,-nz)

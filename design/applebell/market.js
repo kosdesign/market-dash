@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { suspension } from './feel/cart.js'
+import { cameraFeel, finishTime } from './feel/camera.js'
+import { confine } from './floor.js'
 import { acting, reactionState, takes } from './reactions/acting.js'
 import { effects } from './reactions/effects.js'
 import { showRoom } from './reactions/show.js'
@@ -9,7 +12,7 @@ import { GOODS } from '../../shared/game.ts'
 import { createRace, tick, ranking, HZ, PARK, SECONDS, COOLDOWN, load as cargo, needs } from './race.js'
 
 const $ = s => document.querySelector(s)
-const view = $('main'), dash = $('#dash')
+const view = $('#world'), dash = $('#dash')
 async function load(data) {
   const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0))
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
@@ -18,6 +21,7 @@ async function load(data) {
 const clamp = T.MathUtils.clamp
 async function openShop() {
   const [{scene, animations:marketClips}, mochi, pip, boba, miso, powerGLB] = await Promise.all(models.map(load))
+  const film=cameraFeel(view,$('#hud'),$('#cameraMotion'),matchMedia('(prefers-reduced-motion: reduce)'))
   const renderer = new T.WebGLRenderer({alpha:true, antialias:true})
   renderer.setPixelRatio(Math.min(1.6, devicePixelRatio))
   renderer.toneMapping = T.NeutralToneMapping
@@ -140,6 +144,7 @@ async function openShop() {
     anchor.add(model)
     model.position.z=-.68
     model.scale.setScalar(1.11)
+    const chassis=suspension(model)
     shadow(anchor,0,-.54,2.07,1.85,.006)
     shadow(anchor,0,.81,1.73,1.86,.007)
     const focus=new T.Group()
@@ -168,14 +173,15 @@ async function openShop() {
     function reset(menu) {
       rig.reset()
       feel.reset()
+      chassis.reset()
       cheer=0
       originals.forEach(o=>o.visible=menu)
       bag.clear()
     }
-    function step(p,pose,dt,me) {
+    function step(p,pose,dt,me,driving=false) {
       if(cheer>0 && pose==='Idle')pose='Celebrate'
       cheer=Math.max(0,cheer-dt)
-      rig.step(pose,dt,pose==='Idle'?offset:0,Math.hypot(p.vx,p.vz)>.25)
+      rig.step(pose,dt,pose==='Idle'?offset:0,Math.hypot(p.vx,p.vz)>.25,driving?chassis:null)
       const mood=portraits[pose]?pose:'Idle'
       if(mood!==lastFace){
         face.firstChild.src=portraits[mood]
@@ -184,10 +190,6 @@ async function openShop() {
       }
       anchor.position.set(p.x,.304,p.z)
       anchor.rotation.y=p.yaw
-      // The chassis leans out while velocity catches up to a steering change.
-      model.rotation.z=p.turn*.12
-      model.position.x=-p.turn*.13
-      model.position.y=p.bump ? .093*Math.sin(Math.PI*p.bump/19) : 0
       focus.visible=me
       shield.visible=p.shield>0
       shield.scale.setScalar(1+.04*Math.sin(p.shield*.3))
@@ -197,7 +199,7 @@ async function openShop() {
       if(p.parked)bar.style.setProperty('--progress',p.parked/PARK*100+'%')
       project(label,p.x-.68*Math.sin(p.yaw),3.12+(cheer>0?.36:0),p.z-.68*Math.cos(p.yaw))
     }
-    return {anchor,name,color,seat,face,portrait,portraits,feel,bag,reset,step,label,cheer:()=>{cheer=1.83}}
+    return {chassis,anchor,name,color,seat,face,portrait,portraits,feel,bag,reset,step,label,cheer:()=>{cheer=1.83}}
   }
   const cast=[
     shopper(mochi,'Mochi','#06765c',0),shopper(pip,'Pip','#d94b19',.68),
@@ -231,6 +233,7 @@ async function openShop() {
     prop.position.set(i%2?.194:-.194,.656,i<2?-.211:.211)
     prop.rotation.z=i%2?-.14:.14
     bag.add(prop)
+    cast[p.id].chassis.add(prop,slot.type)
     slots.set(slot,prop)
     const g=source.owner===undefined ? goods[race.goods.indexOf(source)] : spills.get(source)
     if(g)motion.collect(g,prop)
@@ -273,8 +276,25 @@ async function openShop() {
       if(e.p)cast[e.p.id].feel.event(e,race.tick)
       const {p}=e
       if(e.kind==='pickup')pickup(p,e.slot,e.source)
+      if(e.kind==='wall'){
+        cast[p.id].chassis.jolt(p,e.nx,e.nz,e.hard?1:.36)
+        if(e.hard && p.id===selected)film.hit(e.nx,e.nz)
+        if(e.hard)fx.impact(p)
+      }
+      if(e.kind==='bombHit'||e.kind==='peck'){
+        const nx=-Math.sin(p.yaw),nz=-Math.cos(p.yaw)
+        cast[p.id].chassis.jolt(p,nx,nz,.82)
+        if(p.id===selected)film.hit(nx,nz)
+      }
       if(e.kind==='impact'){
-        if(e.hard && [e.a.id,e.b.id].includes(selected))show('ชนแล้ว!',.63)
+        const strength=e.hard?1:.39
+        cast[e.a.id].chassis.jolt(e.a,-e.nx,-e.nz,strength)
+        cast[e.b.id].chassis.jolt(e.b,e.nx,e.nz,strength)
+        if(e.hard && [e.a.id,e.b.id].includes(selected)){
+          const sign=e.a.id===selected?-1:1
+          film.hit(sign*e.nx,sign*e.nz)
+          show('ชนแล้ว!',.63)
+        }
       }
       if(e.kind==='spill'){
         spill(e.drop)
@@ -313,6 +333,7 @@ async function openShop() {
     last=performance.now()
     lastList=''
     $('#pause').disabled=false
+    film.reset()
     motion.reset()
     powers.clear()
     for(const s of spills.values()){
@@ -323,7 +344,10 @@ async function openShop() {
     slots.clear()
     fx.clear()
     goods.forEach(g=>g.delay=0)
-    cast.forEach(c=>c.reset(menu))
+    cast.forEach((c,i)=>{
+      c.reset(menu)
+      c.chassis.remember(race.players[i])
+    })
     $('#hud').hidden=menu
     $('#lobby').hidden=!menu
     dialog.hidden=true
@@ -349,6 +373,7 @@ async function openShop() {
     release()
     pausedFrom=mode
     mode='paused'
+    $('#cameraMotion').hidden=false
     $('#help').hidden=false
     $('#title').textContent='พักเกม'
     $('#details').innerHTML='หยิบของตามใบสั่ง จอดที่ PAY 1 วินาที<br>ชิ้นละ 10 คะแนน ครบใบเพิ่มอีก 20<br>พุ่งชนให้ของหล่นได้เมื่ออยู่นอกช่อง PAY'
@@ -371,6 +396,8 @@ async function openShop() {
     mode='finished'
     fx.clear()
     powers.clear()
+    film.reset()
+    $('#cameraMotion').hidden=true
     $('#help').hidden=true
     const list=ranking(race),winners=list.filter(o=>o.rank===1)
     const rank=list.find(o=>o.p.id===selected).rank
@@ -498,8 +525,9 @@ async function openShop() {
     drag=e
     screen.setPointerCapture(e.pointerId)
     stick.hidden=false
-    stick.style.left=e.offsetX+'px'
-    stick.style.top=e.offsetY+'px'
+    const rect=$('#hud').getBoundingClientRect()
+    stick.style.left=(e.clientX-rect.left)+'px'
+    stick.style.top=(e.clientY-rect.top)+'px'
     stick.firstElementChild.style.transform=''
   }
   screen.onpointermove=e=>{
@@ -561,6 +589,8 @@ async function openShop() {
       })
       wantDash=false
       events()
+      for(const p of race.players)cast[p.id].chassis.step(p)
+      if(race.duration-race.tick===10*HZ && race.tick>=noticeEnd)show('10 วินาทีสุดท้าย!',1.18)
     }
     if(race.finished){
       release()
@@ -579,28 +609,44 @@ async function openShop() {
         const win=p.score===high
         const c=cast[p.id]
         c.finishPose=win?'Celebrate':'Lost'
-        c.finishYaw=p.yaw
+        c.coast={...p}
         if(win)fx.party(p)
       }
     }
   }
   let endTime=0
   function ending(dt){
+    const before=finishTime(endTime,film.reduced)
     endTime+=dt
-    const turn=1-Math.max(0,1-endTime/.47)**3
+    const t=finishTime(endTime,film.reduced)
+    const delta=t-before
+    // Coast only the render copies. Scores, collisions and the last delivery
+    // stay locked to the exact simulation tick where the clock hit zero.
     for(const p of race.players){
-      const c=cast[p.id]
-      const yaw=c.finishYaw*(1-turn)+turn*.12*(14-p.x)/11
-      c.step({...p,yaw,turn:0,parked:0,bump:0,shield:0},c.finishPose,dt,p.id===selected)
+      const c=cast[p.id],a=c.coast
+      for(let i=Math.floor(before*HZ)+1;i<=Math.floor(t*HZ);i++){
+        const speed=Math.exp(-i/(HZ*.074))
+        a.x=p.x+p.vx*.074*(1-speed)
+        a.z=p.z+p.vz*.074*(1-speed)
+        a.vx=p.vx*speed
+        a.vz=p.vz*speed
+        confine(a)
+        const turn=1-Math.max(0,1-i/(HZ*.47))**3
+        a.yaw=p.yaw*(1-turn)+turn*.12*(14-p.x)/11
+        c.chassis.step(a)
+      }
+      a.parked=a.bump=a.shield=0
+      c.step(a,c.finishPose,delta,p.id===selected,true)
     }
-    fx.step(dt)
-    const p=race.players[selected]
-    motion.step(dt,p.z<centerZ && p.z>4.8 && Math.abs(p.x-14)<2.3,-1,0)
+    film.frame(race,0,endTime)
+    fx.step(delta)
+    const p=cast[selected].coast
+    motion.step(delta,p.z<centerZ && p.z>4.8 && Math.abs(p.x-14)<2.3,-1,0)
     renderer.render(scene,camera)
-    if(endTime>=1.85)finish()
+    if(t>=1.85)finish()
   }
   function frame(now) {
-    const dt=clamp((now-last)/1000,0,.25)
+    let dt=clamp((now-last)/1000,0,.25)
     last=now
     if(!guide.hidden || !reactions.hidden){
       if(!guide.hidden)powers.showcase(renderer,dt)
@@ -608,15 +654,19 @@ async function openShop() {
       requestAnimationFrame(frame)
       return
     }
-    if(mode==='playing' || mode==='countdown')advance(dt)
+    if(mode==='playing'||mode==='countdown'){
+      dt=film.advance(dt)
+      advance(dt)
+    }
     if(mode==='ending')ending(dt)
     else if(mode==='finished')victory(dt)
     else if(mode!=='paused'){
       const menu=mode==='menu', local=race.players[selected]
+      if(!menu)film.frame(race,countdown)
       for(const p of race.players) {
         const me=p.id===selected
         const pose=menu?'Idle':cast[p.id].feel.pose(p,race)
-        cast[p.id].step(menu?{...p,...idle[p.id]}:p,pose,dt,me)
+        cast[p.id].step(menu?{...p,...idle[p.id]}:p,pose,dt,me,!menu)
         if(!menu)fx.follow(p,cast[p.id].color,pose,dt)
       }
       goods.forEach((g,i)=>{

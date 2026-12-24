@@ -9,7 +9,8 @@
 *{box-sizing:border-box}
 :root{--ink:#143d39;--paper:#fff9e7;--gold:#ffbe29;--green:#00684f}
 body{margin:0;height:100dvh;display:grid;place-items:center;color:var(--ink);background:radial-gradient(ellipse,#205c54,#092c2b);font:750 16px/1.2 Outfit,"Thonburi",system-ui,sans-serif;user-select:none;overscroll-behavior:none}
-main{width:min(100vw,177.77778dvh);aspect-ratio:16/9;position:relative;container-type:inline-size;overflow:hidden;touch-action:none;background:#ffedc7 url(data:image/webp;base64,HALL_IMAGE) center/100% 100%}
+main{width:min(100vw,177.77778dvh);aspect-ratio:16/9;position:relative;container-type:inline-size;overflow:hidden;touch-action:none;background:#ffedc7}
+#world{position:absolute;inset:0;background:#ffedc7 url(data:image/webp;base64,HALL_IMAGE) center/100% 100%}
 canvas{display:block;position:absolute;inset:0}
 button{cursor:pointer;color:inherit;font:inherit;background:none;border:0;padding:0;touch-action:none;transition:transform .13s,filter .13s;-webkit-tap-highlight-color:transparent}
 button:hover:enabled{filter:brightness(1.07);transform:translateY(-.15cqw)}
@@ -140,8 +141,15 @@ td div{display:flex;align-items:center;gap:.44cqw}
 #poses{display:flex;justify-content:center;gap:.48cqw}
 #poses button{padding:.7cqw 1.15cqw;border-radius:2cqw;font-size:1.38cqw;background:#fff;border:.15cqw solid #e6c78e;box-shadow:0 .2cqw #c99562}
 #poses [aria-pressed=true]{background:#ffcb38;color:#572c0f;border-color:#edac18}
+#cameraMotion{margin:auto;padding:.43cqw 1.2cqw;font-size:1.27cqw;color:#185447;border-radius:2cqw;border:.15cqw solid #b3d3ac;background:#e9f4d2}
+#cameraMotion[aria-pressed=true]{color:white;background:#105d50}
+#rushGlow{display:none;position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 2.6cqw #ff4a1cbd,inset 0 0 .35cqw .18cqw #ffca44}
+.rush #rushGlow{display:block;opacity:calc(.37 + var(--pulse)*.41)}
+.rush #timer{background:linear-gradient(#ef503a,#be2134);color:#fff8d8;box-shadow:inset 0 0 0 .15cqw #8c1d19,0 .32cqw #92290d,0 .5cqw 1cqw #6b1f2866;scale:calc(1 + var(--pulse)*.065);transform-origin:left center}
+.rush #timer:after{content:"»";font-size:2.24cqw;top:.37cqw;line-height:1.24;left:.85cqw;text-shadow:14.5cqw 0 #ffdc60}
 </style>
 <main>
+<div id="world"></div>
 <div id="loading">กำลังเปิดร้าน…</div>
 <section id="lobby" hidden>
   <button id="reactionsBtn" class="chip" title="ท่าทาง (R)"><img alt="">ท่าทาง</button>
@@ -157,6 +165,7 @@ td div{display:flex;align-items:center;gap:.44cqw}
   <div id="instructions"><span><b>WASD / ↑ ↓ ← →</b> หรือลากเพื่อเข็น</span><span><b>Space</b> พุ่งชน</span><span>จอด <b>1 วินาที</b> เพื่อส่งของ</span></div>
 </section>
 <section id="hud" hidden>
+  <div id="rushGlow"></div>
   <div id="order" class="chip"></div>
   <div id="timer" class="chip"></div>
   <div id="scores" class="row"><button id="pause" class="chip" aria-label="พักเกม"></button></div>
@@ -170,6 +179,7 @@ td div{display:flex;align-items:center;gap:.44cqw}
   <div id="victory" hidden><strong>★ WINNER ★</strong><div id="stage"></div><div id="medal"></div></div>
   <div class="panel">
     <h2 id="title"></h2><p id="details"></p>
+    <button id="cameraMotion" aria-pressed="false" hidden></button>
     <table id="results" hidden></table>
     <div class="row"><button class="alt" id="home">เลือกตัวละคร</button><button class="alt" id="help">ไอเทม</button><button class="cta" id="primary">เล่นอีกครั้ง</button></div>
   </div>

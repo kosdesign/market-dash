@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cartBones } from '../feel/cart.js'
 import { starGeometry } from '../motion.js'
 
 // Each take uses the skinned Blender action for footwork and hand placement.
@@ -53,7 +54,7 @@ export function acting(model,animations,name){
     s,tear:droplet(head),sweat:droplet(head),
     glint:accent(head,gem,gold),flash:accent(head,gem,milk)
   }))
-  const extra=['Hips','Chest','ArmL','ArmR','LegL','LegR','Head','Cap','Shell','Tail','Tuft','Goggles','Streamer','Bow','EarL','EarR','Purse']
+  const extra=[...cartBones,'Hips','Chest','ArmL','ArmR','LegL','LegR','Head','Cap','Shell','Tail','Tuft','Goggles','Streamer','Bow','EarL','EarR','Purse']
     .map(k=>model.getObjectByName(k)).filter(Boolean)
   const bones=Object.fromEntries(extra.map(b=>[b.name,b]))
   const base=extra.map(b=>({q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}))
@@ -69,6 +70,9 @@ export function acting(model,animations,name){
   function crouch(depth,lean){
     bones.Hips.position.z-=depth
     bones.Chest.rotateX(lean)
+    stretch()
+  }
+  function stretch(){
     for(const [limb,end] of limbs){
       end.getWorldPosition(target)
       limb.parent.worldToLocal(target).sub(limb.position)
@@ -99,7 +103,7 @@ export function acting(model,animations,name){
     for(const o of breath)o.visible=false
     for(const {tear,sweat,glint,flash} of sides)tear.visible=sweat.visible=glint.visible=flash.visible=false
   }
-  function step(mood,dt,offset=0,moving=false){
+  function step(mood,dt,offset=0,moving=false,cart=null){
     restore()
     const [,clip,speed]=takes[mood] || [null,mood,1]
     const action=actions[moving && mood==='Spill'?'Run':clip]
@@ -207,6 +211,12 @@ export function acting(model,animations,name){
     }else{
       turn(bones.Bow,bounce*.64,-bounce*.63)
       turn(bones.Purse,.8*bounce)
+    }
+    if(cart){
+      const lean=cart.apply()
+      bones.Chest.rotateY(lean)
+      bones.Head.rotateY(-.31*lean)
+      stretch()
     }
     const glitter=happy && ['Joy.L','Joy.R','Blink.L','Blink.R'].every(k=>weights[keys[k]]<.25)
     for(const {s,tear,glint,flash,sweat} of sides){
