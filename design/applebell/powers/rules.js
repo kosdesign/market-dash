@@ -75,7 +75,7 @@ export function scatter(r,p,slot,dx,dz,bomb=false) {
 function detonate(r,bomb){
   r.events.push({kind:'blast',bomb})
   for(const p of r.players){
-    if(distance(bomb,p)>BLAST_RADIUS || block(r,p,K.Spill))continue
+    if(p.out || distance(bomb,p)>BLAST_RADIUS || block(r,p,K.Spill))continue
     const bag=p.order.filter(s=>s.state==='cart')
     p.parked=0
     p.bump=19
@@ -88,13 +88,14 @@ function detonate(r,bomb){
 }
 
 function launch(r,p,power){
-  const target=r.players.filter(q=>q!==p).sort((a,b)=>distance(p,a)-distance(p,b))[0]
+  const target=r.players.filter(q=>q!==p && !q.out).sort((a,b)=>distance(p,a)-distance(p,b))[0]
+  if(!target)return
   if(r.chickens.length>=2)r.chickens.shift()
   r.chickens.push({id:power.id,owner:p.id,born:r.tick,target:target.id,x:p.x,z:p.z,yaw:p.yaw,
     vx:0,vz:0,end:r.tick+duration(CHICKEN_LIFE_TICKS)})
 }
 function chase(r,c) {
-  if(c.end<=r.tick){
+  if(c.end<=r.tick || r.players[c.target].out){
     r.events.push({kind:'chickenEnd',c,result:'tired'})
     return false
   }
@@ -124,7 +125,7 @@ function activate(r,p,power){
   else if(power.kind===K.Shield)p.guard=9*HZ
   else if(power.kind===K.Chicken)launch(r,p,power)
   else for(const q of r.players){
-    if(q===p)continue
+    if(q===p || q.out)continue
     const guarded=block(r,q,power.kind)
     if(power.kind===K.Thunder){
       if(guarded)continue
@@ -160,7 +161,7 @@ export function startPowers(r) {
 export function resolvePowers(r){
   for(let i=0;i<r.players.length;i++){
     const p=r.players[(i+r.tick)%r.players.length]
-    if(locked(p) || p.hit>13)continue
+    if(p.out || locked(p) || p.hit>13)continue
     const index=r.powers.findIndex(o=>o.kind!==K.Spill && distance(o,p)<.92)
     if(index>=0)activate(r,p,r.powers.splice(index,1)[0])
   }

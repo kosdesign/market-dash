@@ -168,6 +168,7 @@ td div{display:flex;align-items:center;gap:.44cqw}
 #mute{margin:1.24cqw auto 0}
 #mute[aria-pressed=true]{background:#00654f;color:white}
 #pauseSound{margin:.6cqw auto}
+/* ROOM_STYLES */
 </style>
 <main>
 <template id="crownIcon">
@@ -196,8 +197,30 @@ td div{display:flex;align-items:center;gap:.44cqw}
     <div id="cast"></div>
     <div id="length"><button data-sec="60" aria-pressed="false">1 min</button><button data-sec="240" aria-pressed="true">4 min</button></div>
     <button id="start" class="cta">Start race</button>
+    <button id="friends" hidden><svg viewBox="0 0 36 28" aria-hidden="true" fill="currentColor"><circle cx="12" cy="8" r="6"/><circle cx="26" cy="9" r="5"/><path d="M1 25a11 10 0 0 1 22 0zm24 0q0-6-4-9a10 10 0 0 1 14 9z"/></svg>Friends</button>
   </div>
   <div id="instructions"><span>Move with <b>WASD / ↑ ↓ ← →</b> or drag</span><span>Dash with <b>Space</b></span><span>Stop at <b>PAY</b> for <b>1 second</b></span></div>
+</section>
+<section id="online" class="modal" role="dialog" aria-labelledby="roomTitle" hidden>
+  <div class="panel">
+    <button id="backRoom" aria-label="Leave room">×</button>
+    <div class="eyebrow">APPLEBELL MARKET</div>
+    <h2 id="roomTitle">Play with friends</h2>
+    <form id="connectForm">
+      <label>Your name<input name="name" id="nickname" maxlength="18" placeholder="Shopper" autocomplete="off"></label>
+      <button type="button" id="createRoom" class="cta">Create room</button>
+      <div class="divider">or join a friend</div>
+      <div class="joinRow"><input id="pin" autocomplete="off" spellcheck="false" placeholder="Room code" maxlength="6" aria-label="Room code"><button id="joinRoom">Join</button></div>
+    </form>
+    <div id="party" hidden>
+      <div id="invite"><button id="copyCode" title="Copy room code"></button><button id="copyLink">Copy invite link</button></div>
+      <div id="roster"></div>
+      <div id="pickTitle">Pick your shopper</div>
+      <div id="choices"></div>
+      <div id="hostTools"><button data-time="60">1 min</button><button data-time="240">4 min</button><button id="hostStart" class="cta">Start race</button></div>
+    </div>
+    <p role="status" id="roomStatus"></p>
+  </div>
 </section>
 <section id="lab" hidden>
   <header>

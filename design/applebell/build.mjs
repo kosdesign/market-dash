@@ -1,8 +1,9 @@
 // Build a single offline file so the new market can be reviewed without a server.
+import {stock, pads} from './online/simulation.js'
 import sharp from 'sharp'
 import { build } from 'vite'
-import { readFileSync, writeFileSync } from 'node:fs'
-import { gzipSync } from 'node:zlib'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { gzipSync, gunzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 const local = path => fileURLToPath(new URL(path, import.meta.url))
 const out = '../../output/applebell/'
@@ -12,17 +13,36 @@ const result = await build({
   build: {write: false, target:'es2022', minify: 'esbuild',
     lib: {entry: local('market.js'), name:'AppleBell', formats:['iife']}},
 })
-const hall = await sharp(local(out + 'Hall.png')).webp({ quality: 94 }).toBuffer()
+if(process.argv.includes('--bake')){
+  await sharp(local(out+'Hall.png')).webp({quality:94}).toFile(local('baked/Hall.webp'))
+  writeFileSync(local('baked/Market.glb.gz'),gzipSync(readFileSync(local(out+'Market.glb')),{level:9}))
+}
+const hall = readFileSync(local('baked/Hall.webp'))
+const market = readFileSync(local('baked/Market.glb.gz'))
+const glb=gunzipSync(market)
+const {nodes}=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)))
+for(const [prefix,layout] of [['Pickup',stock],['Checkout',pads]]){
+  const pieces=nodes.filter(n=>n.name?.startsWith(prefix)).sort((a,b)=>a.name.localeCompare(b.name))
+  if(pieces.length!==layout.length || pieces.some(({translation:[x,,z],extras},i)=>
+    x!==layout[i].x || z!==layout[i].z || extras?.sku!==layout[i].type))throw Error('Update the Applebell '+prefix+' layout')
+}
 const font = readFileSync(local('../../node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2'))
 const fontLicense = readFileSync(local('../../node_modules/@fontsource-variable/outfit/LICENSE'),'utf8')
 const page = readFileSync(local('market.html'),'utf8').replace('HALL_IMAGE', hall.toString('base64'))
   .replace('/* HUD_STYLES */',readFileSync(local('hud/style.css'),'utf8'))
+  .replace('/* ROOM_STYLES */',readFileSync(local('online/style.css'),'utf8'))
   .replace('OUTFIT_FONT', font.toString('base64'))
 const license = readFileSync(local('../../node_modules/three/LICENSE'),'utf8')
-const models = [asset(out + 'Market.glb'), asset('../mochi-mint/animated/Mochi.glb'),
+const models = [market.toString('base64'), asset('../mochi-mint/animated/Mochi.glb'),
   asset('../friends/Pip.glb'), asset('../friends/Boba.glb'), asset('../friends/Miso.glb'), asset('powers/Powers.glb'), asset('impact/Impact.glb')]
 const sound = Object.fromEntries(['Applebell','FinalDash','Calls'].map(name =>
   [name, readFileSync(local('sound/'+name+'.mp3')).toString('base64')]))
 const script = result[0].output[0].code.replaceAll('</script>', '<\\/script>')
-writeFileSync(local(out + 'Applebell.html'), page + '\n<!-- ' + license + fontLicense + ' -->\n<script>const models=' +
-  JSON.stringify(models) + ', soundFiles=' + JSON.stringify(sound) + ';' + script + '</script>')
+const html=page + '\n<!-- ' + license + fontLicense + ' -->\n<script>const models=' +
+  JSON.stringify(models) + ', soundFiles=' + JSON.stringify(sound) + ';' + script + '</script>'
+mkdirSync(local(out),{recursive:true})
+writeFileSync(local(out+'Applebell.html'),html)
+if(process.argv.includes('--web')){
+  writeFileSync(local('../../dist/applebell.html'),html)
+  writeFileSync(local('../../dist/applebell.html.gz'),gzipSync(html))
+}

@@ -1,3 +1,5 @@
+import { multiplayer } from './online/client.js'
+import { networkRace, replay, restore } from './online/simulation.js'
 import { raceHud } from './hud/view.js'
 import { setupAudio } from './sound/controls.js'
 import * as T from 'three'
@@ -24,6 +26,22 @@ async function load(data) {
 const clamp = T.MathUtils.clamp
 async function openShop() {
   const [{scene, animations:marketClips}, mochi, pip, boba, miso, powerGLB, impactGLB] = await Promise.all(models.map(load))
+  const online=location.protocol!=='file:'
+  const variants=online?await Promise.all([models[1],models[4]].map(load)):[]
+  // Recolor the painted vertices of two independent rigs. Keep the white rim,
+  // tires, face, and the original character's animation and voice intact.
+  variants.forEach(({scene},i)=>scene.traverse(o=>{
+    if(!o.isMesh || !/_(Cart|Body)$/.test(o.name))return
+    const colors=o.geometry.attributes.color
+    const tone=new T.Color(i?'#ffbf25':'#ac70ff')
+    for(let j=0;j<colors.count;j++){
+      const r=colors.getX(j),g=colors.getY(j),b=colors.getZ(j)
+      if(i?r>.16 && r>g*1.65 && b>g*1.18:g>.16 && g>r*1.65 && b>r*1.35){
+        const v=Math.max(r,g,b)
+        colors.setXYZ(j,tone.r*v,tone.g*v,tone.b*v)
+      }
+    }
+  }))
   const film=cameraFeel(view,$('#hud'),$('#cameraMotion'),matchMedia('(prefers-reduced-motion: reduce)'))
   const renderer = new T.WebGLRenderer({alpha:true, antialias:true})
   renderer.setPixelRatio(Math.min(1.6, devicePixelRatio))
@@ -205,7 +223,7 @@ async function openShop() {
       shield.visible=p.shield>0
       shield.scale.setScalar(1+.04*Math.sin(p.shield*.3))
       label.classList.toggle('me',me)
-      title.textContent=me?'YOU':name
+      title.textContent=me?'YOU':p.name||name
       bar.hidden=!p.parked
       if(p.parked)bar.style.setProperty('--progress',p.parked/PARK*100+'%')
       if(!label.hidden)project(label,p.x-.68*Math.sin(p.yaw),3.12+(cheer>0?.36:0)+(cast[p.id].labelLift||0),p.z-.68*Math.cos(p.yaw))
@@ -216,10 +234,18 @@ async function openShop() {
     shopper(mochi,'Mochi','#06765c',0),shopper(pip,'Pip','#d94b19',.68),
     shopper(boba,'Boba','#275dbe',1.33),shopper(miso,'Miso','#c82b65',1.94)
   ]
-  const audio=setupAudio(soundFiles,cast)
+  const originals=cast.slice()
+  const audio=setupAudio(soundFiles,originals)
+  if(online){
+    cast.push(Object.assign(shopper(variants[0],'Mochi','#7d39b3',1.1),{variant:'Grape Mochi'}),
+      Object.assign(shopper(variants[1],'Miso','#a76500',.4),{variant:'Honey Miso'}))
+    for(const c of cast.slice(4))c.seat.remove()
+  }
+  const pool=cast.slice()
+  pool.forEach((c,i)=>c.rigIndex=i)
   const powers=powerView({glb:powerGLB,impactGLB,film,templates,scene,cast,view,icon,shadow,project,show,studio})
   const hud=raceHud({cast,icons,powers,film,screenPoint})
-  const room=showRoom(studio,cast,shadow)
+  const room=showRoom(studio,originals,shadow)
   const fx=effects(scene)
   $('#reactionsBtn img').src=cast[3].portraits.Full
   renderer.setSize(view.clientWidth,view.clientHeight)
@@ -335,7 +361,14 @@ async function openShop() {
     keys.clear()
     wantDash=false
   }
-  function reset(menu,testing=false){
+  let network,soloPick=0,liveMenu=false
+  function reset(menu,testing=false,match=null){
+    liveMenu=false
+    $('#audioPanel').close()
+    $('#home').hidden=false
+    $('#home').textContent=match?'Leave race':'Main menu'
+    $('#pause').setAttribute('aria-label',match?'Race menu':'Pause game')
+    $('#primary').hidden=false
     audio.reset(menu?'menu':testing?'lab':'countdown')
     if(champions.length){
       for(const c of champions)scene.add(c.anchor)
@@ -346,9 +379,15 @@ async function openShop() {
     $('#lab').hidden=true
     view.classList.remove('testing')
     $('#victory').hidden=true
-    for(const c of cast)c.label.hidden=false
+    cast.splice(0,cast.length,...(match?match.players.map(p=>pool[p.avatar]):originals))
+    for(const c of pool){
+      c.anchor.visible=cast.includes(c)
+      c.face.hidden=c.label.hidden=!c.anchor.visible
+    }
+    $('#scores').classList.toggle('crowded',cast.length>4)
+    $('#results').classList.toggle('many',cast.length>4)
     release()
-    race=createRace(stock,pads,selected,seconds)
+    race=match||createRace(stock,pads,selected,seconds)
     accumulator=noticeEnd=0
     last=performance.now()
     hud.clear()
@@ -381,10 +420,22 @@ async function openShop() {
       cast[index].cheer()
       audio.select(index)
     }
-    selected=index
+    soloPick=selected=index
     cast.forEach((c,i)=>c.seat.setAttribute('aria-pressed',String(i===selected)))
   }
   function pause(){
+    if(network?.playing){
+      if(mode!=='countdown' && mode!=='playing')return
+      release()
+      liveMenu=!liveMenu
+      dialog.hidden=!liveMenu
+      $('#title').textContent='Race menu'
+      $('#details').textContent='The race continues while this menu is open.'
+      $('#primary').textContent='Resume'
+      $('#results').hidden=$('#help').hidden=true
+      $('#cameraMotion').hidden=false
+      return
+    }
     if(mode==='paused'){
       audio.pause(false)
       hud.pause(false)
@@ -421,6 +472,8 @@ async function openShop() {
   function finish(){
     release()
     mode='finished'
+    liveMenu=false
+    $('#audioPanel').close()
     audio.results()
     hud.stop()
     fx.clear()
@@ -442,17 +495,21 @@ async function openShop() {
     $('#victory').hidden=false
     $('#hud').hidden=true
     $('#stage').append(screen)
-    $('#medal').textContent=winners.map(w=>cast[w.p.id].name).join(' + ')
-    $('#title').textContent=winners.length>1?'It’s a tie!':rank===1?'You win!':cast[winners[0].p.id].name+' wins!'
+    $('#medal').textContent=network.playing && winners.length>1?winners.length+' winners':winners.map(w=>w.p.name||cast[w.p.id].name).join(' + ')
+    $('#title').textContent=winners.length>1?'It’s a tie!':rank===1?'You win!':(winners[0].p.name||cast[winners[0].p.id].name)+' wins!'
     $('#details').textContent='Rank '+rank+'  •  '+race.players[selected].score+' points'
     $('#results').innerHTML='<tr><th>Rank</th><th>Shopper</th><th>Lists</th><th>Items</th><th>Points</th></tr>'+
       list.map(({p,rank})=>{
-        const c=cast[p.id],me=selected===p.id
-        return '<tr class="'+(me?'me':'')+'"><td>'+rank+'</td><td><div><img alt="" src="'+c.portraits[rank===1?'Celebrate':'Lost']+'">'+c.name+
-          (me?' (you)':'')+'</div></td><td>'+p.orders+'</td><td>'+p.items+'</td><td>'+p.score+'</td></tr>'
+        const c=cast[p.id]
+        return '<tr class="'+(p.id===selected?'me':'')+'"><td>'+rank+'</td><td><div><img alt="" src="'+c.portraits[rank===1?'Celebrate':'Lost']+'"><span></span></div></td><td>'+p.orders+'</td><td>'+p.items+'</td><td>'+p.score+'</td></tr>'
       }).join('')
+    $('#results').querySelectorAll('td span').forEach((span,i)=>{
+      const {p}=list[i]
+      span.textContent=(p.name||cast[p.id].name)+(p.out?' (left)':p.id===selected?' (you)':'')
+    })
     $('#results').hidden=false
-    $('#primary').textContent='Play again'
+    $('#primary').textContent=network.playing?(network.platform?'Back to party':'Main menu'):'Play again'
+    $('#home').hidden=network.playing
     dialog.hidden=false
     resize()
     $('#primary').focus({preventScroll:true})
@@ -475,12 +532,13 @@ async function openShop() {
   $('#labExit').onclick=()=>reset(true)
   $('#labRace').onclick=()=>reset(false)
   $('#start').onclick=()=>reset(false)
-  $('#home').onclick=()=>reset(true)
-  $('#primary').onclick=()=>mode==='paused'?pause():reset(false)
+  $('#home').onclick=()=>network.playing?network.exit():reset(true)
+  $('#primary').onclick=()=>mode==='paused'||liveMenu?pause():network.playing?network.exit():reset(false)
   $('#pause').onclick=pause
   window.onblur=release
   document.onvisibilitychange=()=>{
-    if(document.hidden && (mode==='playing'||mode==='countdown'))pause()
+    if(document.hidden)release()
+    if(document.hidden && !network.playing && (mode==='playing'||mode==='countdown'))pause()
     audio.pause(mode==='paused')
   }
   const guide=$('#guide'),grid=$('#gridview')
@@ -523,6 +581,12 @@ async function openShop() {
   $('#reactionsBtn').onclick=$('#closeReactions').onclick=toggleReactions
   window.onkeydown=e=>{
     if($('#audioPanel').open)return
+    if(network.open){
+      if(e.code==='Escape')network.exit()
+      return
+    }
+    if(network.playing && (e.code==='KeyI'||e.code==='KeyR'))return
+    if(liveMenu && !['Escape','KeyP'].includes(e.code))return
     if(mode==='lab'){
       if(!e.repeat)lab.key(e)
       return
@@ -554,13 +618,13 @@ async function openShop() {
       return
     }
     if(mode==='menu' && /^Digit[1-4]$/.test(e.code))choose(Number(e.code.at(-1))-1)
-    if(e.code==='Enter' && !e.repeat && mode==='menu' && e.target!==$('#soundOpen') && e.target!==$('#labBtn') && e.target!==$('#guideBtn') && e.target!==$('#reactionsBtn')){
+    if(e.code==='Enter' && !e.repeat && mode==='menu' && e.target!==$('#friends') && e.target!==$('#soundOpen') && e.target!==$('#labBtn') && e.target!==$('#guideBtn') && e.target!==$('#reactionsBtn')){
       e.preventDefault()
       reset(false)
       return
     }
     if(e.code==='Enter' && !e.repeat && e.target.tagName!=='BUTTON'){
-      if(mode==='finished')reset(false)
+      if(mode==='finished')$('#primary').click()
       else if(mode==='paused')pause()
     }
     if(mode!=='playing' && mode!=='countdown')return
@@ -590,8 +654,22 @@ async function openShop() {
   }
   screen.onlostpointercapture=()=>{drag=null;dx=dz=0;stick.hidden=true}
   const pressed=(a,b)=>Number(keys.has(a)||keys.has(b))
+  function afterStep(){
+    events()
+    audio.tick(race)
+    for(const p of race.players){
+      const c=cast[p.id]
+      if(p.out){c.anchor.visible=false;c.label.hidden=true}
+      else c.chassis.step(p)
+    }
+    if(race.duration-race.tick===10*HZ && race.tick>=noticeEnd)show('Last 10 seconds!',1.18)
+  }
   function advance(dt) {
-    accumulator+=dt*HZ
+    const x=dx+pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')
+    const z=dz+pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp')
+    if(network.playing){
+      if(network.input(x,z,wantDash))wantDash=false
+    }else accumulator+=dt*HZ
     while(accumulator>=1 && !race.finished){
       accumulator--
       if(countdown){
@@ -601,21 +679,16 @@ async function openShop() {
         continue
       }
       if(mode==='lab')lab.beforeTick(race)
-      tick(race,{
-        x:dx+pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft'),
-        z:dz+pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp'),
-        dash:wantDash
-      })
+      tick(race,{x,z,dash:wantDash})
       wantDash=false
-      events()
-      audio.tick(race)
-      for(const p of race.players)cast[p.id].chassis.step(p)
-      if(race.duration-race.tick===10*HZ && race.tick>=noticeEnd)show('Last 10 seconds!',1.18)
+      afterStep()
     }
     if(mode==='lab')return
     if(race.finished){
       release()
       mode='ending'
+      liveMenu=false
+      dialog.hidden=true
       hud.update(race,mode,countdown,noticeEnd)
       syncSpills()
       $('#pause').disabled=true
@@ -625,9 +698,9 @@ async function openShop() {
       tip.lastChild.textContent='Time’s up!'
       dash.disabled=true
       endTime=0
-      const high=Math.max(...race.players.map(p=>p.score))
+      const high=ranking(race)[0].p.score
       for(const p of race.players){
-        const win=p.score===high
+        const win=!p.out && p.score===high
         const c=cast[p.id]
         c.finishPose=win?'Celebrate':'Lost'
         c.coast={...p}
@@ -685,6 +758,7 @@ async function openShop() {
       const menu=mode==='menu', local=race.players[selected]
       if(!menu)film.frame(race,mode==='lab'?3*HZ:countdown)
       for(const p of race.players) {
+        if(p.out)continue
         const me=p.id===selected
         const pose=menu?'Idle':cast[p.id].feel.pose(p,race)
         cast[p.id].step(menu?{...p,...idle[p.id]}:p,pose,dt,me,!menu)
@@ -708,6 +782,40 @@ async function openShop() {
   const centerZ=10.73
   choose(0)
   reset(true)
+  function reconcile(state){
+    restore(race,state)
+    for(const [slot,prop] of slots){
+      if(!race.players.some(p=>p.order.includes(slot))||slot.state!=='cart'){
+        prop.removeFromParent()
+        slots.delete(slot)
+      }
+    }
+    for(const p of race.players){
+      for(const slot of p.order)if(slot.state==='cart'&&!slots.has(slot))pickup(p,slot)
+      cast[p.id].anchor.visible=!p.out
+      cast[p.id].label.hidden=!!p.out
+    }
+    for(const drop of race.drops)if(!spills.has(drop))spill(drop)
+  }
+  network=multiplayer({pool,preferences:()=>({character:soloPick,seconds}),
+    back(){selected=soloPick;reset(true)},
+    begin(state,seat,left){
+      selected=state.players.findIndex(p=>p.seat===seat)
+      const match=networkRace(state.players,state.duration/HZ,state.seed)
+      match.human=selected
+      reset(false,false,match)
+      reconcile(state)
+      countdown=left
+      mode=left?'countdown':'playing'
+    },
+    count(left){
+      countdown=left
+      audio.count(left/HZ)
+      if(!left)mode='playing'
+    },
+    frame:bytes=>replay(race,bytes,afterStep),
+    correct:reconcile
+  })
   $('#loading').hidden=true
   requestAnimationFrame(frame)
 }

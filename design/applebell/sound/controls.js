@@ -76,7 +76,7 @@ export function setupAudio(files,cast){
   window.addEventListener('keydown',e=>{
     if(e.repeat)return
     mix.unlock()
-    if(e.code==='KeyM'&&!e.metaKey&&!e.ctrlKey&&!e.altKey)mute()
+    if(e.code==='KeyM'&&e.target.tagName!=='INPUT'&&!e.metaKey&&!e.ctrlKey&&!e.altKey)mute()
   },true)
   window.addEventListener('click',e=>{
     if(e.target.closest('button') && !e.target.closest('#voices,#cast,#pauseSound'))mix.play('tap',.31)

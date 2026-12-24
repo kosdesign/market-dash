@@ -202,7 +202,7 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio,i
       }else e.mesh.scale.setScalar(e.t*e.radius)
     }
     for(const p of r.players){
-      const a=actors[p.id]
+      const a=actors[cast[p.id].rigIndex]
       a.stars.visible=!!p.stun
       a.stars.rotation.y+=dt*6
       a.streaks.visible=!!p.speed && !p.stun && !p.frozen && Math.hypot(p.vx,p.vz)>1

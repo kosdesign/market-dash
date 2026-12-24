@@ -2,7 +2,34 @@
 
 [เล่นแข่งกับบอต 3 ตัว](../../output/applebell/Applebell.html) · [ฉาก Blender](Applebell.blend) · [ภาพสนาม](Applebell.png) · [ชิ้นงาน](Objects.png) · [Mochi](Mochi.png)
 
-## แข่งหนึ่งรอบ
+## Phase 6 · Multiplayer & Naka Lite
+
+Run `npm ci`, `npm run build`, and `npm start` from the game directory with Node 22.13+.
+Open [Applebell Market](http://localhost:5182/) in a browser. The offline HTML file still runs Solo. The server also serves the 2.5D game at [/index.html](http://localhost:5182/index.html).
+
+### Friends
+
+[Room preview](online/Room.jpg) · [Six-player checkout](online/Race.jpg)
+
+Open **Friends**, enter a name and select **Create room**. Share the six-character code or **Copy invite link**. On a LAN, open the game using the host's LAN address before copying a link. A localhost link only works on the host computer. Friends can enter the code under **Join**. Select an available shopper. The host chooses 1 or 4 minutes and starts the race with 2–6 connected players. Grape Mochi and Honey Miso are alternate colors with their own carts. Empty seats stay empty.
+
+The race menu leaves the shared clock running. Refresh in the same tab to recover your seat within 30 seconds. Closing the connection unexpectedly reserves a seat. Choosing **Leave race** forfeits it. A connected player takes over if the host leaves the lobby. The game uses one room per round.
+
+### Naka Lite
+
+Deploy the same build with HTTPS and WebSocket upgrades for `/ws` on one game server process. Point the Naka game address at the root URL and configure 2–6 seats. Set `PLATFORM=naka`, `NAKA_API_URL` and `NAKA_SERVER_KEY` on the server. Use a persistent writable `DATA_DIR` for queued results (default `/data`). Set `NAKA_GAME_SLUG` if the registered slug differs from `market-dash`. Set `PUBLIC_URL` to the game origin if a reverse proxy changes the Host header.
+
+The iframe reads `?session=…#token=…`, clears the fragment and sends the launch token to the game server. The server verifies the session and roster through the platform API. Only this party can enter. Applebell is the single 3D arena. The join window is 30 seconds. Once everyone connects, players get up to 25 seconds to pick a shopper. The game fills missing selections, then starts a four-minute round if at least two players remain. Results include the full roster, tied ranks, scores and connected play time. Only UI events (ready, ended, leave) go to the parent. Private rooms and Solo never submit platform results.
+
+For a live release, check a real party launch, one refresh during the match, all six score rows, returning to the party and receipt of the result in Naka Lite. A local mock cannot verify production rewards.
+
+### Simulation and assets
+
+The [server](../../server/applebell.ts) owns movement, collisions, pickup priority, power-ups and checkout. [Input replay](online/simulation.js) uses two 60 Hz physics steps per server frame. Clients send 5-byte inputs. Each server frame takes 8–16 bytes before WebSocket framing. Full checkpoints on start, resume, every two seconds and at the finish correct accumulated drift. The scene and HUD stay local.
+
+The build uses the committed files under `baked/`. After exporting a new Blender hall, run `node design/applebell/build.mjs --bake` to refresh them and check the stand and till coordinates. Run `npm test` to verify frame timing, deterministic replay, checkout, roster handling and reconnect state.
+
+## Solo
 
 ![หน้าก่อนเริ่มแข่ง](Race.png)
 
@@ -21,7 +48,7 @@
 
 ชนปกติจะเด้งออก พุ่งชนทำให้ของฝ่ายตรงข้ามตกได้ครั้งละชิ้น เจ้าของมีสิทธิ์เก็บคืนก่อน 0.8 วินาทีหลังของถึงพื้น ของหายใน 10 วินาที วงสีฟ้าคุ้มกันการเสียของซ้ำ 2 วินาที ในเขต PAY รถผ่านกันได้และพุ่งไม่ได้ ของที่ค้างในรถตอนหมดเวลาไม่นับคะแนน ถ้าได้คะแนนเท่ากันให้ครองอันดับร่วม
 
-[ระบบการแข่งขัน](race.js) จำลองที่ 60 ครั้งต่อวินาที ใช้ตำแหน่งสินค้า 12 จุดและช่องส่ง 3 ช่องจากฉาก Blender บอตเลือกเป้าหมายตามของที่ยังขาด ระยะอ้อมตาชั่ง เวลาของเติม และคู่แข่งใกล้จุดหมาย ทั้งสี่ใช้กติกาชน เก็บ และส่งของชุดเดียวกัน รอบนี้เล่นในเครื่องแยกจากเซิร์ฟเวอร์เกมหลัก ยังไม่มีการแข่งขันออนไลน์
+[ระบบการแข่งขัน](race.js) จำลองที่ 60 ครั้งต่อวินาที ใช้ตำแหน่งสินค้า 12 จุดและช่องส่ง 3 ช่องจากฉาก Blender บอตเลือกเป้าหมายตามของที่ยังขาด ระยะอ้อมตาชั่ง เวลาของเติม และคู่แข่งใกล้จุดหมาย ทั้งสี่ใช้กติกาชน เก็บ และส่งของชุดเดียวกัน โหมด Solo ทำงานในเครื่อง ส่วนการเล่นกับเพื่อนใช้เซิร์ฟเวอร์ใน Phase 6
 
 ## Phase 3.2 · ใบสั่งซื้อ คะแนน และเวลา
 
@@ -183,7 +210,7 @@ node design/applebell/build.mjs
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec design/applebell/Applebell.blend --python-exit-code 1 -P design/applebell/bake.py
 node design/friends/check.mjs
 node design/applebell/check-motion.mjs
-node design/applebell/build.mjs
+node design/applebell/build.mjs --bake
 npm test
 ```
 

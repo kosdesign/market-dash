@@ -18,15 +18,15 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 const slots = index => orders[index ? 1+(index-1)%(orders.length-1) : 0]
   .map(type => ({type, state:'need'}))
 
-export function createRace(goods, pads, human=0, seconds=SECONDS, random=Math.random) {
-  const players = [0,1,2,3].map(id => {
-    const seat = (id-human+4)%4
-    const x = [10.2,17.8,21.1,6.9][seat]
+export function createRace(goods, pads, human=0, seconds=SECONDS, random=Math.random, count=4) {
+  const players = Array.from({length:count},(_,id) => {
+    const seat = human<0 ? id : (id-human+count)%count
+    const x = [10.2,17.8,21.1,6.9,12.75,15.25][seat]
     return {
       id, x, z:15.22, yaw:Math.PI, vx:0, vz:0, turn:0, dash:0, cooldown:0,
       speed:0, guard:0, stun:0, frozen:0, slow:0,
       shield:0, hit:0, bump:0, parked:0, score:0, orders:0, items:0, lane:-1,
-      order:slots(0), bot:id===human ? null : {
+      order:slots(0), bot:human<0 || id===human ? null : {
         seat, think:0, target:null, wait:seat*9, avoid:0, prev:{x,z:15.22}
       }
     }
@@ -38,8 +38,8 @@ export function createRace(goods, pads, human=0, seconds=SECONDS, random=Math.ra
 }
 
 export function ranking(race) {
-  return [...race.players].sort((a,b)=>b.score-a.score || a.id-b.id)
-    .map((p,i,list)=>({p,rank:1+list.findIndex(q=>q.score===p.score)}))
+  return [...race.players].sort((a,b)=>Number(!!a.out)-Number(!!b.out)||b.score-a.score || a.id-b.id)
+    .map((p,i,list)=>({p,rank:1+list.findIndex(q=>!!q.out===!!p.out && q.score===p.score)}))
 }
 export const load = p => p.order.filter(s=>s.state==='cart')
 export const needs = (p,type) => p.order.some(s=>s.type===type && s.state==='need')
@@ -248,19 +248,20 @@ function shop(r,p) {
   r.events.push({kind:'pay',p,gain,complete,items,bonus})
 }
 
-export function tick(r,input=stop) {
+export function tick(r,input=stop,drivers=null) {
   if(r.finished)return
   r.tick++
   r.drops=r.drops.filter(g=>g.end>r.tick)
   startPowers(r)
-  const commands=r.players.map(p=>locked(p)?stop:p.id===r.human ? input : p.bot ? pilot(r,p) : stop)
-  for(const p of r.players)drive(r,p,commands[p.id])
+  const commands=r.players.map(p=>locked(p)||p.out?stop:drivers?drivers[p.id]:p.id===r.human ? input : p.bot ? pilot(r,p) : stop)
+  for(const p of r.players)if(!p.out)drive(r,p,commands[p.id])
   for(const [i,p] of r.players.entries())
-    for(const q of r.players.slice(i+1))collide(r,p,q)
+    for(const q of r.players.slice(i+1))if(!p.out && !q.out)collide(r,p,q)
   resolvePowers(r)
   // Rotate priority when multiple shoppers reach one item on the same tick.
-  for(let i=0;i<4;i++){
-    const p=r.players[(r.tick+i)%4]
+  for(let i=0;i<r.players.length;i++){
+    const p=r.players[(r.tick+i)%r.players.length]
+    if(p.out)continue
     shop(r,p)
     if(p.dash)p.dash--
   }

@@ -1,3 +1,4 @@
+import { AppleMatch } from './applebell.ts';
 import { roomFrame, newStream } from './sync.ts';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
@@ -25,7 +26,10 @@ const serverKey = process.env.NAKA_SERVER_KEY;
 if(nakaMode && (!apiUrl || !serverKey))throw new Error('Set NAKA_API_URL and NAKA_SERVER_KEY.');
 const results = resolve(process.env.DATA_DIR || (nakaMode ? '/data' : './data'));
 if(nakaMode)await mkdir(results,{recursive:true});
-const naka=nakaMode&&apiUrl&&serverKey?createNakaPlatform({apiUrl,serverKey,store:fileResultStore(resolve(results,'pending-results.json'),fs)}):undefined;
+const store=fileResultStore(resolve(results,'pending-results.json'),fs);
+const naka=nakaMode&&apiUrl&&serverKey?createNakaPlatform({apiUrl,serverKey,store}):undefined;
+const slug=process.env.NAKA_GAME_SLUG||'market-dash';
+const publicOrigin=process.env.PUBLIC_URL?new URL(process.env.PUBLIC_URL).origin:undefined;
 if(naka){void naka.flushPending().catch(logResults);setInterval(()=>void naka.flushPending().catch(logResults),60_000).unref();}
 function logResults(){console.error('Naka result storage or delivery failed');}
 
@@ -34,7 +38,7 @@ async function serve(req:IncomingMessage,res:ServerResponse) {
   if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405).end();return;}
   const path = decodeURIComponent(new URL(req.url??'/', 'http://local').pathname);
   if(path==='/healthz'){res.writeHead(200,{'content-type':'text/plain'}).end('ok');return;}
-  const file=resolve(dist,'.'+(path==='/'?'/index.html':path));
+  const file=resolve(dist,'.'+(path==='/'?'/applebell.html':path));
   if(!file.startsWith(dist+sep)||!mime[extname(file)]){res.writeHead(404).end();return;}
   const text=/\.(js|css|html)$/.test(file);
   let source=file;
@@ -67,7 +71,7 @@ const wss=new WebSocketServer({noServer:true,maxPayload:8192,perMessageDeflate:f
 server.on('upgrade',(req,socket,head)=>{
   try{
     const origin=new URL(req.headers.origin??'');
-    if(req.url!=='/ws'||origin.host!==req.headers.host||!['http:','https:'].includes(origin.protocol))throw Error();
+    if(req.url!=='/ws'||(publicOrigin?origin.origin!==publicOrigin:origin.host!==req.headers.host)||!['http:','https:'].includes(origin.protocol))throw Error();
     wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws));
   }catch{socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');}
 });
@@ -89,6 +93,7 @@ function createRoom(capacity:number,practice=false,arena=ARENAS.supermarket) {
   return room;
 }
 function announceLobby(r:Room) {
+  if(r.apple)return r.apple.lobby(r);
   const host=r.players.find(p=>p.socket)?.seat;
   for(const p of r.players)if(p.socket)send(p.socket,{type:'lobby',room:r.id,host,online:r.players.filter(q=>q.socket).length,
     platform:!!r.platform,players:r.players.map(q=>({seat:q.seat,name:q.name,online:!!q.socket}))});
@@ -101,6 +106,7 @@ function attach(ws:WebSocket,peer:Peer,r:Room,p:Player){
   r.activity=Date.now();
   send(ws,{type:'joined',sync:peer.stream.compact?SYNC_VERSION:undefined,room:r.id,seat:p.seat,token:p.token,phase:r.phase,practice:r.practice,stage:r.arena.id,
     characters:r.platform ? characterPicks(r) : undefined});
+  if(r.apple && r.phase!=='lobby'){r.apple.snapshot(ws);return;}
   if(r.phase==='lobby'){
     if(r.platform)announceSetup(r);
     else announceLobby(r);
@@ -112,6 +118,7 @@ function characterPicks(r: Room) {
 }
 
 function announceSetup(r: Room) {
+  if(r.apple)return r.apple.lobby(r);
   const setup = r.platform;
   if (!setup) return;
   const snapshot: SetupSnapshot = {
@@ -138,6 +145,16 @@ function start(r:Room){
 function advanceSetup(r: Room, now: number) {
   const setup = r.platform;
   if (!setup || r.phase !== 'lobby') return;
+  if(r.apple){
+    if(!r.apple.setup(r,now)){
+      for(const p of r.players)if(p.socket){
+        send(p.socket,{type:'setup-cancelled',message:'At least two players must join. Return to your party and try again.'});
+        p.socket.close(4000,'Party incomplete');
+      }
+      rooms.delete(r.id);
+    }
+    return;
+  }
   const eligible = r.players.filter(p => !p.forfeited);
   const online = eligible.filter(p => p.socket?.readyState === WebSocket.OPEN);
   const everyoneOnline = online.length === eligible.length;
@@ -225,15 +242,17 @@ async function handle(ws:WebSocket,peer:Peer,data:Buffer,isBinary:boolean) {
     const delta=(input.seq-peer.last)&65535;
     if(peer.received&&(!delta||delta>=32768))return;
     peer.received=true;peer.last=input.seq;p.seq=input.seq;
-    p.inputX=input.x;p.inputZ=input.z;p.wantDash ||= input.dash && r.tick>=p.stunUntil;p.lastInput=r.tick;
+    p.inputX=input.x;p.inputZ=input.z;p.wantDash ||= input.dash && r.tick>=p.stunUntil;p.lastInput=r.apple?.race?.tick??r.tick;
     return;
   }
   const msg=JSON.parse(data.toString()) as Record<string,unknown>;
   if(!msg||typeof msg!=='object')return;
+  if(msg.type==='resync' && peer.room?.apple)return;
   if(msg.type==='resync'){peer.stream=newStream(peer.stream.compact);return;}
   if(msg.type==='leave'){ws.close(1000,'Left');return;}
   if(peer.room){
     if(peer.player?.socket!==ws)return;
+    if(peer.room.apple)return peer.room.apple.action(peer.room,peer.player,msg);
     if(msg.type==='vote-stage')voteForStage(peer.room,peer.player,msg.stage);
     if(msg.type==='pick-character')chooseCharacter(peer.room,peer.player,ws,msg.character);
     if(msg.type==='start'&&!peer.room.platform&&peer.room.players.find(p=>p.socket)?.seat===peer.player?.seat&&
@@ -241,11 +260,16 @@ async function handle(ws:WebSocket,peer:Peer,data:Buffer,isBinary:boolean) {
     return;
   }
   peer.stream=newStream(msg.sync===SYNC_VERSION);
+  const apple=msg.game==='applebell';
   const name=typeof msg.name==='string'?msg.name.trim().slice(0,18):'';
   if(msg.type==='create'||msg.type==='practice'){
     const capacity=Number(msg.capacity??6);
     if(!Number.isInteger(capacity)||capacity<2||capacity>6)throw Error('Choose 2–6 players.');
     const r=createRoom(capacity,msg.type==='practice',ARENAS[stageId(msg.stage)]),p=newPlayer(0,name||'P1',r.arena);
+    if(apple && !r.practice){
+      r.apple=new AppleMatch(msg.seconds===60?60:240);
+      r.apple.assign(r,p,msg.character);
+    }
     r.players.push(p);attach(ws,peer,r,p);
     if(r.practice)start(r);
     return;
@@ -255,25 +279,37 @@ async function handle(ws:WebSocket,peer:Peer,data:Buffer,isBinary:boolean) {
     const identity=await naka.identify(msg.token);
     if(ws.readyState!==WebSocket.OPEN)return;
     const {session,player}=identity;
-    if(session.sessionId!==msg.session||session.status!=='launching'||session.roster.length<2||session.roster.length>6)throw Error('This Naka Lite room is unavailable.');
+    const roster=session?.roster;
+    if(session?.sessionId!==msg.session || !session.sessionId || session.status!=='launching' ||
+      session.game?.slug!==slug || !Array.isArray(roster) || roster.length<2 || roster.length>6 ||
+      roster.some(entry=>typeof entry?.userId!=='string'||!entry.userId) ||
+      new Set(roster.map(entry=>entry.userId)).size!==roster.length ||
+      !roster.some(entry=>entry.userId===player?.userId))throw Error('This Naka Lite room is unavailable.');
+    if((await store.all()).some(job=>job.id===session.sessionId))throw Error('This match has ended.');
+    if(ws.readyState!==WebSocket.OPEN)return;
     let r=[...rooms.values()].find(room=>room.platform?.sessionId===session.sessionId);
     if(!r){
       if(sessions.has(session.sessionId))throw Error('This match has ended.');
       r=createRoom(session.roster.length);
+      if(apple)r.apple=new AppleMatch(240);
       sessions.add(session.sessionId);
       setTimeout(()=>sessions.delete(session.sessionId),86_400_000).unref();
       r.platform={sessionId:session.sessionId,phase:'waiting',deadline:Date.now()+PARTY_JOIN_MS};
-      r.players=session.roster.map((entry,i)=>({...newPlayer(i,entry.username),userId:entry.userId,expires:Date.now()+60_000}));
+      r.players=session.roster.map((entry,i)=>({...newPlayer(i,String(entry.username||'P'+(i+1)).slice(0,18)),userId:entry.userId,expires:Date.now()+60_000}));
     }
+    if(apple!==!!r.apple)throw Error('Party version mismatch. Reopen the game.');
+    if(roster.length!==r.players.length || roster.some((entry,i)=>entry.userId!==r!.players[i].userId))
+      throw Error('The party roster changed. Please relaunch.');
     const p=r.players.find(entry=>entry.userId===player.userId&&!entry.forfeited);
     if(!p)throw Error('The rejoin window has expired.');
+    p.token=randomBytes(18).toString('base64url');
     attach(ws,peer,r,p);
     advanceSetup(r,Date.now());
     return;
   }
   if(msg.type!=='join'&&msg.type!=='resume')return;
   const r=rooms.get(String(msg.room).trim().toUpperCase());
-  if(!r)throw Error('Room not found.');
+  if(!r||!!r.apple!==apple)throw Error('Room not found.');
   if(msg.type==='resume'){
     const p=r.players.find(player=>player.token===msg.token&&!player.forfeited);
     if(!p)throw Error('The rejoin window has expired.');
@@ -284,6 +320,7 @@ async function handle(ws:WebSocket,peer:Peer,data:Buffer,isBinary:boolean) {
   if(r.platform||r.phase!=='lobby'||r.players.length>=r.capacity)throw Error('The room is full or the match has started.');
   const seat=Array.from({length:r.capacity},(_,i)=>i).find(i=>!r.players.some(p=>p.seat===i))!;
   const p=newPlayer(seat,name||'P'+(seat+1),r.arena);
+  r.apple?.assign(r,p,msg.character);
   r.players.push(p);attach(ws,peer,r,p);
 }
 wss.on('connection',ws=>{
@@ -312,6 +349,7 @@ wss.on('connection',ws=>{
       p.expires=0;p.forfeited=true;p.cart.fill(0);
     }
     if(r.phase==='lobby'){
+      if(r.apple && !r.platform && p.forfeited)r.players=r.players.filter(q=>q!==p);
       if(r.platform){ announceSetup(r); advanceSetup(r, Date.now()); }
       else announceLobby(r);
     }
@@ -350,17 +388,22 @@ setInterval(()=>{
       advanceSetup(r,now);
       if(!rooms.has(r.id))continue;
     }
-    if(r.phase==='finished'||!online){
+    if(r.phase==='finished'||(!online && !(r.apple && r.platform && r.phase==='playing'))){
       if(now-r.activity>90_000){for(const p of r.players)p.socket?.close(1000,'Room closed');rooms.delete(r.id);continue;}
     }else r.activity=now;
     if(r.phase!=='playing')continue;
-    step(r);
-    if(online && r.tick%2===0)sync(r);
-    if(r.tick===MATCH_TICKS){
-      for(const p of r.players)if(p.socket)send(p.socket,{type:'result',players:publicResult(r)});
-      if(naka&&r.platform)void naka.reportResult({sessionId:r.platform.sessionId,startedAt:r.startedAt,endedAt:now,map:r.arena.id,
-        players:rankings(r).map(p=>({userId:p.userId!,rank:p.rank,score:p.score}))}).catch(logResults);
+    if(r.apple){
+      if(!r.apple.advance(r,now))continue;
+    }else{
+      step(r);
+      if(online && r.tick%2===0)sync(r);
+      if(r.tick!==MATCH_TICKS)continue;
     }
+    for(const p of r.players)if(p.socket)send(p.socket,{type:'result',players:publicResult(r)});
+    if(naka&&r.platform)void naka.reportResult({
+      sessionId:r.platform.sessionId,startedAt:r.startedAt,endedAt:now,map:r.apple?'applebell':r.arena.id,
+      players:rankings(r).map(p=>({userId:p.userId!,rank:p.rank,score:p.score,playtimeSec:r.apple?.playtime(p.seat)}))
+    }).catch(logResults);
   }
 },1000/TICK_RATE);
 const port=Number(process.env.PORT??5182);

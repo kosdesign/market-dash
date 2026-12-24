@@ -163,17 +163,19 @@ export function raceHud({cast,icons,powers,film,screenPoint}){
     if(e.kind==='pay')payout(e,e.p===local)
   }
   function scoreboard(r){
-    if(previous.length && r.players.every(p=>previous[p.id].score===p.score))return
+    if(previous.length && r.players.every(p=>previous[p.id].score===p.score && previous[p.id].out===p.out))return
     const current=standings(r)
     for(const row of current){
       const {face,label,name}=cast[row.id],last=previous[row.id]
+      row.out=r.players[row.id].out
+      face.style.opacity=row.out?'.48':''
       face.classList.toggle('me',row.id===r.human)
       face.classList.toggle('long',row.score>=1000)
       label.classList.toggle('leader',row.leader)
       face.classList.toggle('first',row.leader)
-      face.style.order=row.position-5
+      face.style.order=row.position-7
       face.dataset.rank=current[0].score?row.rank:''
-      face.setAttribute('aria-label',name+', rank '+row.rank+', '+row.score+' points')
+      face.setAttribute('aria-label',(r.players[row.id].name||name)+', rank '+row.rank+', '+row.score+' points')
       face.querySelector('b').textContent=row.score
       if(last){
         const shift=last.position-row.position

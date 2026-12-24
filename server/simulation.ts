@@ -25,6 +25,7 @@ export type Player = Driver & {
 };
 export type Drop = {id:number;x:number;z:number;type:number;owner:number;land:number;lock:number;end:number};
 export type Room = {
+  apple?:import('./applebell.ts').AppleMatch;
   id:string; capacity:number; arena:Arena; players:Player[]; supplies:number[]; drops:Drop[]; nextDrop:number;
   sales:number[]; blasts:Blast[]; thunder:ThunderStrike[]; chickens:ChasingChicken[]; powerups:RoomPower[]; nextPowerAt:number; nextPowerId:number;
   tick:number; phase:'lobby'|'playing'|'finished'; startedAt:number; activity:number; practice:boolean;

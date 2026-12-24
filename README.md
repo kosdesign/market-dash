@@ -2,6 +2,12 @@
 
 เกมปาร์ตี้ multiplayer สำหรับ Naka Lite ผู้เล่น 2–6 คนเข็นรถเก็บของตามรายการ นำไปส่งที่แคชเชียร์ และพุ่งชนให้ของเพื่อนหล่น แข่งทำคะแนนภายใน 4 นาที
 
+## Applebell Market 3D
+
+The default page now opens [Applebell Market 3D](design/applebell/README.md). Choose **Friends** for a room with 2–6 people, or **Solo** to practice. Naka Lite launches a party directly into shopper selection. [Multiplayer setup and release checks](design/applebell/README.md#phase-6--multiplayer--naka-lite).
+
+## Classic 2.5D · /index.html
+
 เวอร์ชัน 0.1 ใช้สนามซูเปอร์มาร์เก็ต 2.5D วาดด้วย Canvas มีสี่แผนก ทางเดินกลาง และจุดชำระเงินสามช่องพร้อมแมวแคชเชียร์ที่โบกมือ สแกนสินค้า และดีใจเมื่อส่งสำเร็จ สัตว์ 9 ตัวและรถเข็นหันได้ 8 ทิศ สไปรต์เรียงตามตำแหน่งบนพื้น แยกผู้เล่นด้วยป้ายสี P1–P6 มีห้อง 2–6 คนและโหมดซ้อมคนเดียว
 
 ใช้ Node.js 22.13+ และ npm ในโฟลเดอร์เกม
@@ -12,7 +18,7 @@ npm run build
 npm start
 ```
 
-เปิด http://localhost:5182/ สร้างห้อง แล้วใช้รหัสห้องจากอีกแท็บหรือเครื่องที่เข้าถึงเซิร์ฟเวอร์เดียวกัน ใช้ WASD หรือปุ่มลูกศรเพื่อเข็นและ Space เพื่อพุ่ง มือถือมีจอยสัมผัสและปุ่มพุ่ง แตะสินค้าที่อยู่ในรายการแล้วจอดบนช่องสีเขียวหนึ่งวินาทีเพื่อส่งของ
+เปิด http://localhost:5182/index.html สร้างห้อง แล้วใช้รหัสห้องจากอีกแท็บหรือเครื่องที่เข้าถึงเซิร์ฟเวอร์เดียวกัน ใช้ WASD หรือปุ่มลูกศรเพื่อเข็นและ Space เพื่อพุ่ง มือถือมีจอยสัมผัสและปุ่มพุ่ง แตะสินค้าที่อยู่ในรายการแล้วจอดบนช่องสีเขียวหนึ่งวินาทีเพื่อส่งของ
 
 Game Cloud ใช้ `npm ci && npm run build` เป็น build command และ `npm start` เป็น start command เกมอ่าน `PORT` จาก host พร้อม `GET /healthz` และ WebSocket ที่ `/ws` URL หน้าเกมสาธารณะควรลงท้ายด้วย `/`
 

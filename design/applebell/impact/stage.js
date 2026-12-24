@@ -79,7 +79,7 @@ export function stage({scene,cast,impactGLB,film,templates,makePower,overlay}){
     })
   }
   function stormCloud(p,source,blocked){
-    actors[p.id].cloud=.85
+    actors[cast[p.id].rigIndex].cloud=.85
     const cloud=make('Nimbus'),bolt=make('Fork')
     const from={x:source.x,z:source.z}
     play(cloud,.85,(u,t)=>{
@@ -223,18 +223,18 @@ export function stage({scene,cast,impactGLB,film,templates,makePower,overlay}){
     const {kind,p}=e
     if(kind==='power'){
       if(e.power.kind===K.Ice){
-        actors[p.id].cast=.58
+        actors[cast[p.id].rigIndex].cast=.58
         floatItem(K.Ice,p)
         spray('Snowlace',p,13,1.51)
       }
       if(e.power.kind===K.Thunder){
         caster=p
         storm=1
-        actors[p.id].cast=.26
+        actors[cast[p.id].rigIndex].cast=.26
         floatItem(K.Thunder,p)
       }
       if(e.power.kind===K.Shield){
-        const a=actors[p.id]
+        const a=actors[cast[p.id].rigIndex]
         a.guard=a.block=0
         a.attack=null
       }
@@ -246,7 +246,7 @@ export function stage({scene,cast,impactGLB,film,templates,makePower,overlay}){
       return
     }
     if(!p)return
-    const a=actors[p.id],me=p===local
+    const a=actors[cast[p.id].rigIndex],me=p===local
     if(['blocked','peck','thaw','strike'].includes(kind))cast[p.id].react(kind)
     if(kind==='strike'){
       a.soot=1.83
@@ -307,7 +307,7 @@ export function stage({scene,cast,impactGLB,film,templates,makePower,overlay}){
       if(t>=q.life){obj.removeFromParent();timeline.splice(i,1)}
     }
     for(const p of r.players){
-      const a=actors[p.id],{cage,bubble,charm,alert}=a
+      const a=actors[cast[p.id].rigIndex],{cage,bubble,charm,alert}=a
       a.cloud=Math.max(0,a.cloud-dt)
       a.cast=Math.max(0,a.cast-dt)
       cast[p.id].labelLift=Math.max(2.24*clamp(a.cloud*5),1.79*clamp(a.cast*6))
