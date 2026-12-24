@@ -77,8 +77,8 @@ export function raceHud({cast,icons,powers,film,screenPoint}){
     slots.clear()
     // Key by slot, since the same SKU can occur twice on one receipt.
     sheet=element(order,'div','ticket')
-    const list=element(sheet,'div','list','ใบที่ '+n)
-    element(list,'small','','ครบใบ +20')
+    const list=element(sheet,'div','list','List '+n)
+    element(list,'small','','+20 bonus')
     p.order.forEach((slot,i)=>{
       const cell=element(sheet,'div','cart')
       const pic=element(cell,'img','')
@@ -102,7 +102,7 @@ export function raceHud({cast,icons,powers,film,screenPoint}){
       const prev=cell.dataset.state
       cell.dataset.state=slot.state
       cell.className='cart '+(slot.state==='cart'?'carted':slot.state)
-      cell.firstChild.alt=GOODS[slot.type][0]+' '+slot.state
+      cell.firstChild.alt=GOODS[slot.type][0]+', '+({cart:'in cart',paid:'paid',need:'needed'})[slot.state]
       if(slot.state!=='cart')cancelFlight(slot)
       if(prev)animate(cell,slot.state==='need'?wobble:bounce)
     }
@@ -173,7 +173,7 @@ export function raceHud({cast,icons,powers,film,screenPoint}){
       face.classList.toggle('first',row.leader)
       face.style.order=row.position-5
       face.dataset.rank=current[0].score?row.rank:''
-      face.setAttribute('aria-label',name+' อันดับ '+row.rank+' '+row.score+' คะแนน')
+      face.setAttribute('aria-label',name+', rank '+row.rank+', '+row.score+' points')
       face.querySelector('b').textContent=row.score
       if(last){
         const shift=last.position-row.position
@@ -239,9 +239,9 @@ export function raceHud({cast,icons,powers,film,screenPoint}){
     scoreboard(r)
     powerBar(r,p)
     time(r)
-    const text=p.parked?'กำลังส่งของ  '+Math.floor(100*p.parked/PARK)+'%':
-      p.lane>=0 && summary.held?'ปล่อยปุ่มเพื่อส่งของ':summary.ready?'ครบแล้ว! จอดที่ PAY 1 วินาที':
-      summary.held?'ในรถ '+summary.held+' ชิ้น  ·  เก็บต่อหรือจอดส่งที่ PAY':'เก็บของตามใบสั่ง  ·  จอดส่งที่ PAY'
+    const text=p.parked?'Checking out  '+Math.floor(100*p.parked/PARK)+'%':
+      p.lane>=0 && summary.held?'Stop to check out':summary.ready?'All set! Stop at PAY for 1s':
+      summary.held?summary.held+' in cart  ·  Shop or stop at PAY':'Fill your list  ·  Stop at PAY'
     if(tip.lastChild.textContent!==text)tip.lastChild.textContent=text
     tip.style.setProperty('--progress',p.parked/PARK*100+'%')
     tip.classList.toggle('full',summary.ready)
@@ -253,7 +253,7 @@ export function raceHud({cast,icons,powers,film,screenPoint}){
     }
     dash.disabled=!!(p.cooldown || p.frozen || p.stun || p.slow) || p.lane>=0 || mode!=='playing'
     dash.style.setProperty('--charge',p.cooldown?(1-p.cooldown/COOLDOWN)*100+'%':'0%')
-    dash.firstChild.textContent=p.frozen?'แช่แข็ง':p.stun?'มึน':p.slow?'ช้าลง':p.lane>=0?'เขต PAY':p.cooldown?(p.cooldown/HZ).toFixed(1)+' s':'» Dash'
+    dash.firstChild.textContent=p.frozen?'Frozen':p.stun?'Stunned':p.slow?'Slowed':p.lane>=0?'PAY zone':p.cooldown?(p.cooldown/HZ).toFixed(1)+' s':'» Dash'
     if(charging && !dash.disabled){animate(dash,bounce);sparkle(dash)}
     charging=!!p.cooldown || (charging && dash.disabled)
     const cues=$('#cue')

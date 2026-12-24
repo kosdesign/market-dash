@@ -251,7 +251,7 @@ async function openShop() {
     if(!source)return
     const g=source.owner===undefined ? goods[race.goods.indexOf(source)] : spills.get(source)
     if(g)motion.collect(g,prop)
-    if(p.id===selected && source.owner!==undefined)show('เก็บของที่ตกได้แล้ว!')
+    if(p.id===selected && source.owner!==undefined)show('Item recovered!')
   }
   const markerSource=ring(new T.Group(),.66,.09,0x43deff,.02)
   function spill(drop){
@@ -311,18 +311,18 @@ async function openShop() {
         if(e.hard && [e.a.id,e.b.id].includes(selected)){
           const sign=e.a.id===selected?-1:1
           film.hit(sign*e.nx,sign*e.nz)
-          show('ชนแล้ว!',.63)
+          show('Bump!',.63)
         }
       }
       if(e.kind==='spill'){
         spill(e.drop)
         if(e.bomb)continue
-        if(p.id===selected)show('ของหล่น!  '+GOODS[e.drop.type][1]+'  รีบเก็บคืน')
-        else if(race.players[selected].bump && !race.players[selected].hit)show(cast[p.id].name+' ทำ '+GOODS[e.drop.type][1]+' หล่น')
+        if(p.id===selected)show('You dropped '+GOODS[e.drop.type][1]+'  •  Grab it back!')
+        else if(race.players[selected].bump && !race.players[selected].hit)show(cast[p.id].name+' dropped '+GOODS[e.drop.type][1])
       }
       if(e.kind==='pay'){
         motion.pay(p.lane)
-        if(p.id===selected)show('+'+e.gain+' คะแนน'+(e.complete?'  •  ครบใบ! รับใบใหม่':'  •  ส่งของแล้ว'))
+        if(p.id===selected)show('+'+e.gain+' pts'+(e.complete?'  •  List complete!':'  •  Checked out!'))
       }
     }
     race.events.length=0
@@ -402,10 +402,10 @@ async function openShop() {
     mode='paused'
     $('#cameraMotion').hidden=false
     $('#help').hidden=false
-    $('#title').textContent='พักเกม'
-    $('#details').innerHTML='หยิบของตามใบสั่ง จอดที่ PAY 1 วินาที<br>ชิ้นละ 10 คะแนน ครบใบเพิ่มอีก 20<br>พุ่งชนให้ของหล่นได้เมื่ออยู่นอกช่อง PAY'
+    $('#title').textContent='Game paused'
+    $('#details').innerHTML='Collect listed items and stop at PAY for 1 second.<br>Earn 10 points per item and 20 extra for a full list.<br>Dash into rivals outside PAY to knock items loose.'
     $('#results').hidden=true
-    $('#primary').textContent='เล่นต่อ'
+    $('#primary').textContent='Resume'
     dialog.hidden=false
   }
   const victoryCam=new T.OrthographicCamera(-2.24,2.24,2.24,-2.24,.1,25)
@@ -443,16 +443,16 @@ async function openShop() {
     $('#hud').hidden=true
     $('#stage').append(screen)
     $('#medal').textContent=winners.map(w=>cast[w.p.id].name).join(' + ')
-    $('#title').textContent=winners.length>1?'ชนะร่วมกัน!':rank===1?'คุณชนะ!':cast[winners[0].p.id].name+' ชนะ!'
-    $('#details').textContent='คุณได้อันดับ '+rank+'  •  '+race.players[selected].score+' คะแนน'
-    $('#results').innerHTML='<tr><th>อันดับ</th><th>นักช้อป</th><th>ครบใบ</th><th>ส่งแล้ว</th><th>คะแนน</th></tr>'+
+    $('#title').textContent=winners.length>1?'It’s a tie!':rank===1?'You win!':cast[winners[0].p.id].name+' wins!'
+    $('#details').textContent='Rank '+rank+'  •  '+race.players[selected].score+' points'
+    $('#results').innerHTML='<tr><th>Rank</th><th>Shopper</th><th>Lists</th><th>Items</th><th>Points</th></tr>'+
       list.map(({p,rank})=>{
         const c=cast[p.id],me=selected===p.id
         return '<tr class="'+(me?'me':'')+'"><td>'+rank+'</td><td><div><img alt="" src="'+c.portraits[rank===1?'Celebrate':'Lost']+'">'+c.name+
-          (me?' (คุณ)':'')+'</div></td><td>'+p.orders+'</td><td>'+p.items+' ชิ้น</td><td>'+p.score+'</td></tr>'
+          (me?' (you)':'')+'</div></td><td>'+p.orders+'</td><td>'+p.items+'</td><td>'+p.score+'</td></tr>'
       }).join('')
     $('#results').hidden=false
-    $('#primary').textContent='เล่นอีกครั้ง'
+    $('#primary').textContent='Play again'
     dialog.hidden=false
     resize()
     $('#primary').focus({preventScroll:true})
@@ -610,7 +610,7 @@ async function openShop() {
       events()
       audio.tick(race)
       for(const p of race.players)cast[p.id].chassis.step(p)
-      if(race.duration-race.tick===10*HZ && race.tick>=noticeEnd)show('10 วินาทีสุดท้าย!',1.18)
+      if(race.duration-race.tick===10*HZ && race.tick>=noticeEnd)show('Last 10 seconds!',1.18)
     }
     if(mode==='lab')return
     if(race.finished){
@@ -622,7 +622,7 @@ async function openShop() {
       powers.clear()
       fx.clear()
       toast.hidden=cues.hidden=true
-      tip.lastChild.textContent='หมดเวลา!'
+      tip.lastChild.textContent='Time’s up!'
       dash.disabled=true
       endTime=0
       const high=Math.max(...race.players.map(p=>p.score))

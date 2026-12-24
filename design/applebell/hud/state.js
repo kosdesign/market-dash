@@ -14,11 +14,11 @@ export function statuses(r,p){
   const chicken=r.chickens.filter(c=>c.target===p.id).sort((a,b)=>a.end-b.end)[0]
   const ice=localTicks(ICE_TICKS)
   return [
-    [K.Speed,'เร็ว',p.speed,4*HZ],
-    [K.Shield,'โล่',p.guard,9*HZ],
-    [K.Thunder,'มึน',p.stun,localTicks(THUNDER_STUN_TICKS)],
-    [K.Ice,p.frozen?'แช่แข็ง':'ช้าลง',p.frozen||p.slow,ice],
-    [K.Chicken,'ไก่ไล่!',chicken?chicken.end-r.tick:0,chicken?chicken.end-chicken.born:0]
+    [K.Speed,'Speed',p.speed,4*HZ],
+    [K.Shield,'Shield',p.guard,9*HZ],
+    [K.Thunder,'Stunned',p.stun,localTicks(THUNDER_STUN_TICKS)],
+    [K.Ice,p.frozen?'Frozen':'Slowed',p.frozen||p.slow,ice],
+    [K.Chicken,'Chased!',chicken?chicken.end-r.tick:0,chicken?chicken.end-chicken.born:0]
   ].filter(([, ,remaining])=>remaining>0).map(([id,label,remaining,duration])=>({
     id,label,seconds:Math.ceil(remaining/HZ),
     fraction:Math.min(1,remaining/duration),urgent:remaining<=HZ

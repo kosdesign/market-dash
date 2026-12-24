@@ -19,8 +19,8 @@ export function setupAudio(files,cast){
   function update(save=true){
     mix.volume()
     muteBtn.setAttribute('aria-pressed',String(prefs.muted))
-    muteBtn.textContent=prefs.muted?'เปิดเสียง':'ปิดเสียง'
-    openBtn.querySelector('span').textContent=prefs.muted?'ปิดเสียงอยู่':'เสียง'
+    muteBtn.textContent=prefs.muted?'Unmute':'Mute'
+    openBtn.querySelector('span').textContent=prefs.muted?'Muted':'Sound'
     for(const input of controls){
       input.value=prefs[input.name]
       input.nextElementSibling.textContent=input.value+'%'
@@ -46,7 +46,7 @@ export function setupAudio(files,cast){
   function open(paused){
     for(const b of $('#voices').children)b.classList.remove('listening')
     $('#samples').hidden=paused
-    $('#soundTitle').textContent=paused?'ปรับเสียง':'ลองฟังเสียง'
+    $('#soundTitle').textContent=paused?'Sound settings':'Sound check'
     panel.showModal()
   }
   let mood='hello'

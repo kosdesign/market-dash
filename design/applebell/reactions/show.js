@@ -40,7 +40,7 @@ export function showRoom(studio,cast,shadow){
     index=(i+names.length)%names.length
     auto=play
     buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===index)))
-    $('#cycle').textContent=auto?'Ⅱ  หยุดสลับท่า':'▶  ดูทุกท่า'
+    $('#cycle').textContent=auto?'Ⅱ  Pause cycle':'▶  Play all'
     $('#showTitle').textContent=takes[names[index]][0]
     fx.clear()
     for(const c of cast)c.reset(!['Spill','Lost'].includes(names[index]))

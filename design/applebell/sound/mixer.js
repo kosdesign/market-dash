@@ -49,7 +49,7 @@ export function mixer(files,prefs){
     }).catch(()=>{
       pending=[]
       loading=null
-      document.querySelector('#soundOpen span').textContent='โหลดเสียงไม่ได้'
+      document.querySelector('#soundOpen span').textContent='Audio unavailable'
     })
   }
   function stop(node,fade=.033){

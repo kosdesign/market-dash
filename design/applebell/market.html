@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="th">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:,">
@@ -8,7 +8,7 @@
 @font-face{font-family:Outfit;src:url(data:font/woff2;base64,OUTFIT_FONT);font-weight:100 900}
 *{box-sizing:border-box}
 :root{--ink:#143d39;--paper:#fff9e7;--gold:#ffbe29;--green:#00684f}
-body{margin:0;height:100dvh;display:grid;place-items:center;color:var(--ink);background:radial-gradient(ellipse,#205c54,#092c2b);font:750 16px/1.2 Outfit,"Thonburi",system-ui,sans-serif;user-select:none;overscroll-behavior:none}
+body{margin:0;height:100dvh;display:grid;place-items:center;color:var(--ink);background:radial-gradient(ellipse,#205c54,#092c2b);font:750 16px/1.2 Outfit,system-ui,sans-serif;user-select:none;overscroll-behavior:none}
 main{width:min(100vw,177.77778dvh);aspect-ratio:16/9;position:relative;container-type:inline-size;overflow:hidden;touch-action:none;background:#ffedc7}
 #world{position:absolute;inset:0;background:#ffedc7 url(data:image/webp;base64,HALL_IMAGE) center/100% 100%}
 canvas{display:block;position:absolute;inset:0}
@@ -87,7 +87,7 @@ tr.me td{background:#ffdc68}
 td img{width:3.7cqw;clip-path:circle(49%)}
 td:nth-child(2){text-align:left}
 td div{display:flex;align-items:center;gap:.44cqw}
-@media(orientation:portrait){body:after{content:'หมุนจอเป็นแนวนอนเพื่อเล่นเต็มจอ';position:absolute;top:12%;color:var(--paper)}}
+@media(orientation:portrait){body:after{content:'Rotate your device to play in landscape';position:absolute;top:12%;color:var(--paper)}}
 #labBtn,#reactionsBtn,#guideBtn{position:absolute;top:3%;right:1.5%;font-size:1.42cqw;gap:.3cqw;padding:.1cqw 1.1cqw .1cqw .54cqw;border-radius:4cqw}
 #labBtn img,#reactionsBtn img,#guideBtn img{width:3.3cqw;height:3.3cqw}
 #guide{z-index:8}
@@ -180,64 +180,64 @@ td div{display:flex;align-items:center;gap:.44cqw}
   </svg>
 </template>
 <div id="world"><div id="flash"></div></div>
-<div id="loading">กำลังเปิดร้าน…</div>
+<div id="loading">Opening the market…</div>
 <section id="lobby" hidden>
-  <button id="soundOpen" class="chip" title="ปรับเสียงและลองฟังเสียงตัวละคร">
+  <button id="soundOpen" class="chip" title="Adjust volume and preview character voices">
     <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#008670"/><path d="M9 16h5l7-6v20l-7-6H9Z" fill="#fff5c9"/><path d="M25 15q5 5 0 10m4-14q9 9 0 18" fill="none" stroke="#ffd456" stroke-width="2.7" stroke-linecap="round"/></svg>
-    <span>เสียง</span>
+    <span>Sound</span>
   </button>
-  <button id="reactionsBtn" class="chip" title="ท่าทาง (R)"><img alt="">ท่าทาง</button>
-  <button id="guideBtn" class="chip" title="ไอเทม (I)"><img alt="">ไอเทม</button>
-  <button id="labBtn" class="chip" title="ทดลองพลัง (V)"><img alt="">ทดลองพลัง</button>
+  <button id="reactionsBtn" class="chip" title="Reactions (R)"><img alt="">Reactions</button>
+  <button id="guideBtn" class="chip" title="Power-ups (I)"><img alt="">Power-ups</button>
+  <button id="labBtn" class="chip" title="Power Lab (V)"><img alt="">Power Lab</button>
   <div id="logo"><i class="flag"></i><h1>Market <em>Dash</em></h1><i class="flag"></i></div>
-  <div id="intro">แข่งกับบอต 3 ตัว &nbsp;·&nbsp; เก็บตามใบสั่ง จอดส่งที่ <b>PAY</b> &nbsp;·&nbsp; คะแนนสูงสุดชนะ</div>
+  <div id="intro">Race 3 bots &nbsp;·&nbsp; Fill your list and stop at <b>PAY</b> &nbsp;·&nbsp; Highest score wins</div>
   <div id="dock" class="panel row">
-    <div><h2>เลือกตัวละคร</h2><small>กด 1 – 4 หรือแตะ</small></div>
+    <div><h2>Pick a shopper</h2><small>Tap or press 1–4</small></div>
     <div id="cast"></div>
-    <div id="length"><button data-sec="60" aria-pressed="false">1 นาที</button><button data-sec="240" aria-pressed="true">4 นาที</button></div>
-    <button id="start" class="cta">เริ่มแข่ง</button>
+    <div id="length"><button data-sec="60" aria-pressed="false">1 min</button><button data-sec="240" aria-pressed="true">4 min</button></div>
+    <button id="start" class="cta">Start race</button>
   </div>
-  <div id="instructions"><span><b>WASD / ↑ ↓ ← →</b> หรือลากเพื่อเข็น</span><span><b>Space</b> พุ่งชน</span><span>จอด <b>1 วินาที</b> เพื่อส่งของ</span></div>
+  <div id="instructions"><span>Move with <b>WASD / ↑ ↓ ← →</b> or drag</span><span>Dash with <b>Space</b></span><span>Stop at <b>PAY</b> for <b>1 second</b></span></div>
 </section>
 <section id="lab" hidden>
   <header>
-    <button id="labExit" class="chip" title="Esc">‹ กลับ</button>
-    <div class="chip">ทดลองพลัง <span id="labNote"></span></div>
+    <button id="labExit" class="chip" title="Esc">‹ Back</button>
+    <div class="chip">Power Lab <span id="labNote"></span></div>
     <button id="miss" class="chip" hidden></button>
-    <button id="labRace" class="chip">เริ่มแข่ง ›</button>
+    <button id="labRace" class="chip">Start race ›</button>
   </header>
   <footer class="row panel">
     <div class="row" id="attacks">
-      <button title="1"><img alt="">น้ำแข็ง</button>
-      <button title="2"><img alt="">ฟ้าผ่า</button>
-      <button title="3"><img alt="">ไก่ชน</button>
-      <button title="4"><img alt="">ระเบิด</button>
+      <button title="1"><img alt="">Ice</button>
+      <button title="2"><img alt="">Lightning</button>
+      <button title="3"><img alt="">Chicken</button>
+      <button title="4"><img alt="">Bomb</button>
     </div>
-    <button id="guard" title="สลับโล่ (G)"><img alt=""><span></span></button>
-    <button id="defend" title="สลับฝ่าย"></button>
-    <button id="again" title="Space">↻ ดูอีกครั้ง</button>
+    <button id="guard" title="Toggle shield (G)"><img alt=""><span></span></button>
+    <button id="defend" title="Switch sides"></button>
+    <button id="again" title="Space">↻ Replay</button>
   </footer>
 </section>
-<div id="soundStatus" hidden>ปิดเสียงอยู่ · M</div>
+<div id="soundStatus" hidden>Muted · M</div>
 <dialog id="audioPanel" aria-labelledby="soundTitle">
   <div class="panel">
-    <button id="audioClose" aria-label="ปิด">×</button>
-    <h2 id="soundTitle">ลองฟังเสียง</h2>
-    <label>เพลง<input type="range" name="music" min="0" max="100"><output></output></label>
-    <label>เอฟเฟกต์<input type="range" name="effects" min="0" max="100"><output></output></label>
-    <label>เสียงตัวละคร<input type="range" name="voices" min="0" max="100"><output></output></label>
+    <button id="audioClose" aria-label="Close">×</button>
+    <h2 id="soundTitle">Sound check</h2>
+    <label>Music<input type="range" name="music" min="0" max="100"><output></output></label>
+    <label>Effects<input type="range" name="effects" min="0" max="100"><output></output></label>
+    <label>Voices<input type="range" name="voices" min="0" max="100"><output></output></label>
     <div id="samples">
-      <strong>เลือกอารมณ์ แล้วแตะตัวละครเพื่อฟังเสียง</strong>
+      <strong>Pick a mood, then tap a shopper to hear their voice.</strong>
       <div id="moods" class="row">
-        <button data-mood="hello" aria-pressed="true">ทักทาย</button>
-        <button data-mood="happy">ดีใจ</button>
-        <button data-mood="ouch">ตกใจ</button>
-        <button data-mood="sad">เสียใจ</button>
-        <button data-mood="panic">หนีไก่</button>
+        <button data-mood="hello" aria-pressed="true">Hello</button>
+        <button data-mood="happy">Happy</button>
+        <button data-mood="ouch">Startled</button>
+        <button data-mood="sad">Sad</button>
+        <button data-mood="panic">Panic</button>
       </div>
       <div class="row" id="voices"></div>
     </div>
-    <button id="mute" title="M">ปิดเสียง</button>
+    <button id="mute" title="M">Mute</button>
   </div>
 </dialog>
 <section id="hud" hidden>
@@ -254,7 +254,7 @@ td div{display:flex;align-items:center;gap:.44cqw}
     </svg>
     <div id="timer" role="timer"></div><i></i>
   </div>
-  <div id="scores" class="row"><button id="pause" class="chip" aria-label="พักเกม"></button></div>
+  <div id="scores" class="row"><button id="pause" class="chip" aria-label="Pause game"></button></div>
   <div id="buffs"></div>
   <div id="tip" class="chip"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m2 4 4 1 4 16h15l4-12H9m2 6h15M15 10l1 10m6-10-1 10" stroke="currentColor" fill="none" stroke-width="2.45" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="26" r="2.3" fill="currentColor"/><circle cx="23" cy="26" r="2.3" fill="currentColor"/></svg><span></span></div>
   <div id="prizes" aria-hidden="true"></div>
@@ -267,22 +267,22 @@ td div{display:flex;align-items:center;gap:.44cqw}
   <div class="panel">
     <h2 id="title"></h2><p id="details"></p>
     <button id="cameraMotion" aria-pressed="false" hidden></button>
-    <button id="pauseSound">ปรับเสียง</button>
+    <button id="pauseSound">Sound settings</button>
     <table id="results" hidden></table>
-    <div class="row"><button class="alt" id="home">เลือกตัวละคร</button><button class="alt" id="help">ไอเทม</button><button class="cta" id="primary">เล่นอีกครั้ง</button></div>
+    <div class="row"><button class="alt" id="home">Main menu</button><button class="alt" id="help">Power-ups</button><button class="cta" id="primary">Play again</button></div>
   </div>
 </section>
 <section class="modal" id="guide" role="dialog" aria-modal="true" aria-labelledby="guideTitle" hidden>
   <div class="panel">
-    <button id="closeGuide" aria-label="ปิด">×</button>
-    <h2 id="guideTitle">ไอเทมพิเศษ</h2>
-    <p>เข็นรถผ่านเพื่อใช้ทันที ยกเว้นระเบิดดาว ให้รีบหนีออกจากวงแดง!</p>
+    <button id="closeGuide" aria-label="Close">×</button>
+    <h2 id="guideTitle">Power-ups</h2>
+    <p>Drive through a power-up to use it. See a bomb? Get out of the red circle!</p>
     <div id="gridview"><div id="cards"></div></div>
   </div>
 </section>
-<section id="reactions" class="modal" role="dialog" aria-modal="true" aria-label="สีหน้าและท่าทาง" hidden>
+<section id="reactions" class="modal" role="dialog" aria-modal="true" aria-label="Character reactions" hidden>
   <div class="panel">
-    <button id="closeReactions" aria-label="ปิด">×</button>
+    <button id="closeReactions" aria-label="Close">×</button>
     <button id="cycle"></button><h2 id="showTitle"></h2>
     <div id="theater"></div><div id="shopperNames"></div>
     <div id="poses"></div>

@@ -25,7 +25,7 @@ export function cameraFeel(world,hud,toggle,preference){
   function set(value){
     reduced=value
     toggle.setAttribute('aria-pressed',String(reduced))
-    toggle.textContent=reduced?'กล้องนิ่ง ✓':'กล้องเคลื่อนไหว'
+    toggle.textContent=reduced?'Reduced motion ✓':'Full motion'
     reset()
   }
   toggle.onclick=()=>set(!reduced)

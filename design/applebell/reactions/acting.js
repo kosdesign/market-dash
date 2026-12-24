@@ -5,16 +5,16 @@ import { starGeometry } from '../motion.js'
 // Each take uses the skinned Blender action for footwork and hand placement.
 // Facial acting and secondary motion are layered on the sampled pose.
 export const takes={
-  Pickup:['เก็บของ','Pickup',1.48,.23],
-  Full:['ครบใบ','Checkout',1.55,.41],
-  Dash:['พุ่ง','Dash',2.5,.19],
-  Hit:['โดนชน','Hit',2.1,.17],
-  Spill:['ของหล่น','Idle',1.4,.46],
-  Panic:['หนีไก่','Run',1.68,.24],
-  Stunned:['มึน','Stunned',1,.34],
-  Frozen:['แช่แข็ง','Frozen',1,.64],
-  Lost:['แพ้','Idle',.92,.69],
-  Celebrate:['ชนะ','Celebrate',1,.69]
+  Pickup:['Pickup','Pickup',1.48,.23],
+  Full:['Full list','Checkout',1.55,.41],
+  Dash:['Dash','Dash',2.5,.19],
+  Hit:['Hit','Hit',2.1,.17],
+  Spill:['Spill','Idle',1.4,.46],
+  Panic:['Panic','Run',1.68,.24],
+  Stunned:['Stunned','Stunned',1,.34],
+  Frozen:['Frozen','Frozen',1,.64],
+  Lost:['Loss','Idle',.92,.69],
+  Celebrate:['Win','Celebrate',1,.69]
 }
 const {sin,cos,PI}=Math
 const clamp=x=>Math.max(0,Math.min(1,x))

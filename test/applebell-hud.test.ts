@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync, readdirSync } from 'node:fs'
 import { createRace, HZ, PARK, tick } from '../design/applebell/race.js'
 import { cue, prepare } from '../design/applebell/impact/lab.js'
 import { arc, awards, receipt, standings, statuses } from '../design/applebell/hud/state.js'
 import { PowerKind as K } from '../shared/powerups.ts'
+
+test('Applebell declares English and has no leftover Thai interface strings',()=>{
+  const root=new URL('../design/applebell/',import.meta.url)
+  const read=(path:string)=>readFileSync(new URL(path,root),'utf8')
+  assert.match(read('market.html'),/<html lang="en">/)
+  for(const file of readdirSync(root,{recursive:true})){
+    if(/\.(html|js|css)$/.test(file))assert.doesNotMatch(read(file),/\p{Script=Thai}/u,file)
+  }
+})
 
 test('no crowns at the start, ordered positions and shared first place after a tie',()=>{
   const r=createRace([],[])
@@ -44,9 +54,9 @@ test('points match a partial checkout and the remaining checkout with its one bo
 
 test('status arcs use physics time, including guarded ice and the chicken chase',()=>{
   for(const [kind,duration,label,guard] of [
-    [K.Ice,96,'แช่แข็ง',false],[K.Ice,96,'ช้าลง',true],
-    [K.Thunder,120,'มึน',false],[K.Shield,540,'โล่',false],
-    [K.Speed,240,'เร็ว',false],[K.Chicken,420,'ไก่ไล่!',false]
+    [K.Ice,96,'Frozen',false],[K.Ice,96,'Slowed',true],
+    [K.Thunder,120,'Stunned',false],[K.Shield,540,'Shield',false],
+    [K.Speed,240,'Speed',false],[K.Chicken,420,'Chased!',false]
   ] as const){
     const r=createRace([],[])
     const pair=prepare(r,true,guard,kind)

@@ -5,12 +5,12 @@ import { PowerKind as K, BLAST_RADIUS, BOMB_WARNING_SECONDS } from '../../../sha
 import { HZ, displaySpots } from './rules.js'
 
 const info=[
-  ['Speed','รองเท้าติดปีก','เร็วขึ้น 50% นาน 4 วินาที','#3a801c'],
-  ['Shield','โล่หัวใจ','กันได้ 1 ครั้งใน 9 วินาที','#007b85'],
-  ['Spill','ระเบิดดาว','หลบวงแดงก่อนหมดเวลา ไม่งั้นของหล่นหมดรถ','#cc2049'],
-  ['Thunder','เมฆสายฟ้า','คู่แข่งมึน 2 วินาที ของในรถหาย','#833ead'],
-  ['Chicken','ไก่จอมไล่','วิ่งไล่ชนคู่แข่งที่ใกล้ที่สุด','#ba581a'],
-  ['Ice','ผลึกน้ำแข็ง','แช่แข็งคู่แข่ง 1.6 วินาที ถ้ามีโล่จะช้าลงแทน','#1b67cb']
+  ['Speed','Winged Shoes','Go 50% faster for 4s.','#3a801c'],
+  ['Shield','Heart Shield','Block one hit within 9s.','#007b85'],
+  ['Spill','Star Bomb','Get out of the red circle or drop all your items.','#cc2049'],
+  ['Thunder','Lightning','Stun rivals for 2s and empty their carts.','#833ead'],
+  ['Chicken','Chicken Chase','Send a chicken after the nearest rival.','#ba581a'],
+  ['Ice','Ice Crystal','Freeze rivals for 1.6s. Shielded rivals slow down.','#1b67cb']
 ]
 const $=s=>document.querySelector(s)
 const at=(root,x,y,z)=>{root.position.set(x,y,z);return root}
@@ -151,19 +151,19 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio,i
       const k=e.power.kind
       wave(p,1.5,k===K.Shield?sky:gold,.36)
       if(k===K.Ice)wave(p,25,sky,.75)
-      if(me)show(info[k][1]+'  •  '+info[k][2],1.8)
+      if(me)show(info[k][1]+'!',1.8)
     }else if(kind==='blast'){
       wave(e.bomb,BLAST_RADIUS,red,.43)
     }else if(kind==='strike'){
-      if(me)show('โดนฟ้าผ่า! ของในรถหาย',2)
+      if(me)show('Lightning! Cart emptied!',2)
     }else if(kind==='freeze'){
-      if(me)show('โดนแช่แข็ง!',1.55)
+      if(me)show('Frozen!',1.55)
     }else if(kind==='peck'){
-      if(me)show('ไก่วิ่งชน!',.94)
+      if(me)show('Chicken tackle!',.94)
     }else if(kind==='blocked'){
       wave(p,1.95,sky,.49)
-      if(me)show(e.power===K.Ice?'โล่กันน้ำแข็ง • ช้าลงชั่วคราว':'โล่ป้องกันได้!',1.43)
-    }else if(kind==='bombHit' && me)show(e.count?'ระเบิด! เก็บของคืนได้ '+e.count+' ชิ้น':'โดนระเบิด!',1.53)
+      if(me)show(e.power===K.Ice?'Ice blocked! Slowed for 1.6s':'Shield blocked the hit!',1.43)
+    }else if(kind==='bombHit' && me)show(e.count?'Bomb! Recover '+e.count+(e.count===1?' item!':' items!'):'Bomb hit!',1.53)
   }
   function step(r,dt,menu){
     const pickups=menu?preview:r.powers

@@ -40,14 +40,14 @@ export function setupLab(art,open){
       for(const slot of p.order)pickup(p,slot)
     }
     for(const [i,btn] of tabs.entries())btn.setAttribute('aria-pressed',String(kind===attacks[i]))
-    $('#defend').textContent=defend?'เราเป็นฝ่ายรับ':'เราเป็นฝ่ายใช้'
+    $('#defend').textContent=defend?'Defending':'Attacking'
     $('#guard').setAttribute('aria-pressed',String(shield))
-    $('#guard span').textContent=shield?'เปิดโล่':'ปิดโล่'
+    $('#guard span').textContent=shield?'Shield on':'Shield off'
     $('#miss').hidden=kind!==K.Chicken
-    $('#miss').textContent=tired?'ดูไก่ชน':'ดูไก่หมดแรง'
-    const source=kind===K.Spill?'ระเบิด':cast[actors.caster.id].name
+    $('#miss').textContent=tired?'Show tackle':'Show tired chicken'
+    const source=kind===K.Spill?'Bomb':cast[actors.caster.id].name
     $('#labNote').textContent=source+'  →  '+cast[actors.target.id].name+
-      (shield?' · มีโล่':' · ไม่มีโล่')
+      (shield?' · Shielded':' · Unshielded')
   }
   function choose(i){kind=attacks[i];tired=false;start()}
   for(const [i,btn] of tabs.entries()){
