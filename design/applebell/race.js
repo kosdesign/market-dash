@@ -1,6 +1,6 @@
 // Applebell's arena uses the actual GLB stands and tills, plus round/capsule
 // scenery. All drivers use the same fixed-step rules, including the bots.
-import { ARENAS, MATCH_TICKS, TICK_RATE, CHECKOUT_TICKS, PAD_W, PAD_D } from '../../shared/game.ts'
+import { ORDERS, MATCH_TICKS, TICK_RATE, CHECKOUT_TICKS, PAD_W, PAD_D } from '../../shared/game.ts'
 import { WALK_SPEED, SPEED_MULTIPLIER, ICE_SLOW_MULTIPLIER } from '../../shared/powerups.ts'
 
 import { distance, route, confine } from './floor.js'
@@ -11,7 +11,7 @@ export const SECONDS = MATCH_TICKS / TICK_RATE
 export const PARK = CHECKOUT_TICKS * HZ / TICK_RATE
 export const COOLDOWN = 5 * HZ
 const BURST = Math.round(.3 * HZ)
-const orders = ARENAS.supermarket.orders.map(counts =>
+const orders = ORDERS.map(counts =>
   counts.flatMap((n, sku) => Array(n).fill(sku)))
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))

@@ -4,14 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "npm run check:art && tsc --noEmit && vite build --base=./ && node design/applebell/build.mjs --web",
-    "check:art": "node --experimental-strip-types scripts/check-art.ts",
+    "build": "tsc --noEmit && node design/applebell/build.mjs --web",
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "start": "node --experimental-strip-types server/index.ts",
     "preview:naka": "node scripts/naka-preview.mjs",
     "bench:applebell": "node --experimental-strip-types scripts/bench-applebell.ts",
     "bench:jitter": "node --experimental-strip-types scripts/bench-applebell-jitter.ts",
-    "bench:network": "node --experimental-strip-types scripts/bench-network.ts"
+    "bench:network": "npm run bench:applebell"
   },
   "dependencies": {
     "@fontsource-variable/outfit": "^5.3.1",

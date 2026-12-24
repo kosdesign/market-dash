@@ -46,6 +46,7 @@ const html=page + '\n<!-- ' + license + fontLicense + ' -->\n<script>const model
 mkdirSync(local(out),{recursive:true})
 writeFileSync(local(out+'Applebell.html'),html)
 if(process.argv.includes('--web')){
+  mkdirSync(local('../../dist'),{recursive:true})
   writeFileSync(local('../../dist/applebell.html'),html)
   writeFileSync(local('../../dist/applebell.html.gz'),gzipSync(html))
 }

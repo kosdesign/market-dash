@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { moveDriver, driverCheckoutLane, near, STOCK, ARENAS, GOODS } from '../../shared/game.ts'
+import { moveDriver, driverCheckoutLane, near } from './physics.ts'
+import { GOODS } from '../../shared/game.ts'
 import { WALK_SPEED } from '../../shared/powerups.ts'
+const stockTypes = [[0,1],[2],[3,4],[5]].flatMap(types => Array.from({length:6}, (_,i)=>types[i%types.length]))
 
 const $ = selector => document.querySelector(selector)
 const status = $('#status'), view = $('#view'), dash = $('#dash')
@@ -40,7 +42,7 @@ async function start() {
     o.material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
     o.receiveShadow=true
     o.castShadow=!stock && !/ring|block|Lane|Checkout|Foundation/.test(name)
-    if (stock) goods.push({obj:o, type:STOCK[Number(stock[1])].type})
+    if (stock) goods.push({obj:o, type:stockTypes[Number(stock[1])]})
     if (name.includes('Fixture')) {
       fixture(o,5.22,1.62)
       fixtures.push(o)
@@ -54,7 +56,7 @@ async function start() {
     obstacles.push({x,z:19.5,w:1.65,d:3})
   }
   obstacles.push({x:14,z:.24,w:28,d:.48},{x:14,z:21.45,w:28,d:1.1})
-  const arena={...ARENAS.supermarket,obstacles,pads}
+  const arena={obstacles,pads}
   scene.add(mochi,sun,sun.target,fill,new T.HemisphereLight(0xfffdf9,0xffe1d4,1.87))
   mochi.scale.setScalar(.9)
   mochi.traverse(o=>{ if(o.isMesh){o.frustumCulled=false;o.material.side=T.DoubleSide} })

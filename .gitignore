@@ -12,3 +12,7 @@ data/
 
 # Private Sound source recordings and continuation files
 /output/applebell-sound-sources/
+
+# Local browser captures
+/.playwright-cli/
+/output/playwright/

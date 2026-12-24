@@ -5,7 +5,7 @@
 ## Phase 6 · Multiplayer & Naka Lite
 
 Run `npm ci`, `npm run build`, and `npm start` from the game directory with Node 22.13+.
-Open [Applebell Market](http://localhost:5182/) in a browser. The offline HTML file still runs Solo. The server also serves the 2.5D game at [/index.html](http://localhost:5182/index.html).
+Open [Applebell Market](http://localhost:5182/) in a browser. The offline HTML file still runs Solo. The original /index.html link opens Applebell Market too.
 
 ### Friends
 

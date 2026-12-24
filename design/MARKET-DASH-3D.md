@@ -56,4 +56,4 @@
 
 ขั้นต่อไปใช้โคมไฟตลาดไทย กลองเทศกาลญี่ปุ่น และจอเวทีโซลแทนกระดิ่งกลางลาน โดยคงสัญญาณเตือนและความหมายของ ×2 เหมือนกันทุกสนาม
 
-อ้างอิง [คอนเซปต์เดิม](../CONCEPT.md) · [สถานะเกม 2.5D](../CONTEXT.md) · [งานของ Paint Parade](../../paint-parade/CONTEXT.md)
+อ้างอิง [Applebell Market](applebell/README.md) · [งานของ Paint Parade](../../paint-parade/CONTEXT.md)
