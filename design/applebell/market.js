@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { setupLab } from './impact/lab.js'
 import { suspension } from './feel/cart.js'
 import { cameraFeel, finishTime } from './feel/camera.js'
 import { confine } from './floor.js'
@@ -20,7 +21,7 @@ async function load(data) {
 }
 const clamp = T.MathUtils.clamp
 async function openShop() {
-  const [{scene, animations:marketClips}, mochi, pip, boba, miso, powerGLB] = await Promise.all(models.map(load))
+  const [{scene, animations:marketClips}, mochi, pip, boba, miso, powerGLB, impactGLB] = await Promise.all(models.map(load))
   const film=cameraFeel(view,$('#hud'),$('#cameraMotion'),matchMedia('(prefers-reduced-motion: reduce)'))
   const renderer = new T.WebGLRenderer({alpha:true, antialias:true})
   renderer.setPixelRatio(Math.min(1.6, devicePixelRatio))
@@ -197,15 +198,15 @@ async function openShop() {
       title.textContent=me?'YOU':name
       bar.hidden=!p.parked
       if(p.parked)bar.style.setProperty('--progress',p.parked/PARK*100+'%')
-      project(label,p.x-.68*Math.sin(p.yaw),3.12+(cheer>0?.36:0),p.z-.68*Math.cos(p.yaw))
+      if(!label.hidden)project(label,p.x-.68*Math.sin(p.yaw),3.12+(cheer>0?.36:0)+(cast[p.id].labelLift||0),p.z-.68*Math.cos(p.yaw))
     }
-    return {chassis,anchor,name,color,seat,face,portrait,portraits,feel,bag,reset,step,label,cheer:()=>{cheer=1.83}}
+    return {react:rig.react,chassis,anchor,name,color,seat,face,portrait,portraits,feel,bag,reset,step,label,cheer:()=>{cheer=1.83}}
   }
   const cast=[
     shopper(mochi,'Mochi','#06765c',0),shopper(pip,'Pip','#d94b19',.68),
     shopper(boba,'Boba','#275dbe',1.33),shopper(miso,'Miso','#c82b65',1.94)
   ]
-  const powers=powerView({glb:powerGLB,scene,cast,view,icon,shadow,project,show,studio})
+  const powers=powerView({glb:powerGLB,impactGLB,film,templates,scene,cast,view,icon,shadow,project,show,studio})
   const room=showRoom(studio,cast,shadow)
   const fx=effects(scene)
   $('#reactionsBtn img').src=cast[3].portraits.Full
@@ -235,6 +236,7 @@ async function openShop() {
     bag.add(prop)
     cast[p.id].chassis.add(prop,slot.type)
     slots.set(slot,prop)
+    if(!source)return
     const g=source.owner===undefined ? goods[race.goods.indexOf(source)] : spills.get(source)
     if(g)motion.collect(g,prop)
     if(p.id===selected && source.owner!==undefined)show('เก็บของที่ตกได้แล้ว!')
@@ -282,9 +284,11 @@ async function openShop() {
         if(e.hard)fx.impact(p)
       }
       if(e.kind==='bombHit'||e.kind==='peck'){
-        const nx=-Math.sin(p.yaw),nz=-Math.cos(p.yaw)
+        const peck=e.kind==='peck'
+        const nx=peck?Math.sin(e.yaw):-Math.sin(p.yaw),nz=peck?Math.cos(e.yaw):-Math.cos(p.yaw)
+        if(peck)cast[p.id].chassis.wheelie()
         cast[p.id].chassis.jolt(p,nx,nz,.82)
-        if(p.id===selected)film.hit(nx,nz)
+        if(p.id===selected)film.hit(nx,nz,peck?.06:.08,peck?1.06:1.25)
       }
       if(e.kind==='impact'){
         const strength=e.hard?1:.39
@@ -325,6 +329,8 @@ async function openShop() {
       view.append(screen)
       resize()
     }
+    $('#lab').hidden=true
+    view.classList.remove('testing')
     $('#victory').hidden=true
     for(const c of cast)c.label.hidden=false
     release()
@@ -434,6 +440,17 @@ async function openShop() {
     seconds=Number(btn.dataset.sec)
     for(const b of lengths)b.setAttribute('aria-pressed',String(btn===b))
   }
+  const lab=setupLab(powers.art,()=>{
+    reset(false)
+    mode='lab'
+    countdown=0
+    $('#lab').hidden=false
+    $('#hud').hidden=true
+    view.classList.add('testing')
+    return {race,cast,pickup}
+  })
+  $('#labExit').onclick=()=>reset(true)
+  $('#labRace').onclick=()=>reset(false)
   $('#start').onclick=()=>reset(false)
   $('#home').onclick=()=>reset(true)
   $('#primary').onclick=()=>mode==='paused'?pause():reset(false)
@@ -481,6 +498,14 @@ async function openShop() {
   }
   $('#reactionsBtn').onclick=$('#closeReactions').onclick=toggleReactions
   window.onkeydown=e=>{
+    if(mode==='lab'){
+      if(!e.repeat)lab.key(e)
+      return
+    }
+    if(e.code==='KeyV' && mode==='menu' && guide.hidden && reactions.hidden && !e.repeat){
+      lab.start()
+      return
+    }
     if(mode==='ending'){
       if(e.code==='Enter' && !e.repeat)finish()
       return
@@ -504,7 +529,7 @@ async function openShop() {
       return
     }
     if(mode==='menu' && /^Digit[1-4]$/.test(e.code))choose(Number(e.code.at(-1))-1)
-    if(e.code==='Enter' && !e.repeat && mode==='menu' && e.target!==$('#guideBtn') && e.target!==$('#reactionsBtn')){
+    if(e.code==='Enter' && !e.repeat && mode==='menu' && e.target!==$('#labBtn') && e.target!==$('#guideBtn') && e.target!==$('#reactionsBtn')){
       e.preventDefault()
       reset(false)
       return
@@ -582,6 +607,7 @@ async function openShop() {
         if(!--countdown)mode='playing'
         continue
       }
+      if(mode==='lab')lab.beforeTick(race)
       tick(race,{
         x:dx+pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft'),
         z:dz+pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp'),
@@ -592,6 +618,7 @@ async function openShop() {
       for(const p of race.players)cast[p.id].chassis.step(p)
       if(race.duration-race.tick===10*HZ && race.tick>=noticeEnd)show('10 วินาทีสุดท้าย!',1.18)
     }
+    if(mode==='lab')return
     if(race.finished){
       release()
       mode='ending'
@@ -654,7 +681,7 @@ async function openShop() {
       requestAnimationFrame(frame)
       return
     }
-    if(mode==='playing'||mode==='countdown'){
+    if(mode==='playing'||mode==='countdown'||mode==='lab'){
       dt=film.advance(dt)
       advance(dt)
     }
@@ -662,7 +689,7 @@ async function openShop() {
     else if(mode==='finished')victory(dt)
     else if(mode!=='paused'){
       const menu=mode==='menu', local=race.players[selected]
-      if(!menu)film.frame(race,countdown)
+      if(!menu)film.frame(race,mode==='lab'?3*HZ:countdown)
       for(const p of race.players) {
         const me=p.id===selected
         const pose=menu?'Idle':cast[p.id].feel.pose(p,race)
@@ -671,14 +698,14 @@ async function openShop() {
       }
       goods.forEach((g,i)=>{
         g.delay=(race.goods[i].ready-race.tick)/HZ
-        targets[i].visible=!menu && g.delay<=0 && needs(local,g.type)
+        targets[i].visible=!menu && mode!=='lab' && g.delay<=0 && needs(local,g.type)
       })
       syncSpills()
       fx.step(dt)
       const behind=!menu && local.z<centerZ && local.z>4.8 && Math.abs(local.x-14)<2.3
       powers.step(race,dt,menu)
       motion.step(dt,behind,local.lane,local.parked/PARK)
-      if(!menu)hud(local)
+      if(!menu && mode!=='lab')hud(local)
       renderer.render(scene,camera)
     }
     requestAnimationFrame(frame)

@@ -1,3 +1,4 @@
+import { stage } from '../impact/stage.js'
 import { fivePoint } from '../reactions/effects.js'
 import * as T from 'three'
 import { PowerKind as K, BLAST_RADIUS, BOMB_WARNING_SECONDS } from '../../../shared/powerups.ts'
@@ -34,8 +35,9 @@ export function library(glb) {
   })
 }
 
-export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio}){
+export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio,impactGLB,film,templates}){
   const make=library(glb)
+  const impact=stage({scene,cast,impactGLB,film,templates,makePower:make,overlay:view})
   const models=new Map()
   const preview=displaySpots.map(([x,z],kind)=>({x,z,kind,id:-kind-1}))
   const art=make.map(fn=>icon(fn().obj,1,.81))
@@ -58,13 +60,9 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio})
   const halo=new T.RingGeometry(.92,1,64)
   const disc=new T.CircleGeometry(1,64)
   const blob=new T.SphereGeometry(1,24,16)
-  const tube=new T.CylinderGeometry(1,1,1,7)
-  const crystal=new T.IcosahedronGeometry(1,0)
   const flat=(color,opacity=1)=>new T.MeshBasicMaterial({
     color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide
   })
-  const flash=flat(0xfff996,.35)
-  flash.blending=T.AdditiveBlending
   const warning=flat(0xff2346)
   const red=flat(0xff2346)
   const sky=flat(0x6af9ff,.83)
@@ -72,23 +70,6 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio})
   const lime=flat(0xa3ff2d)
   const pink=flat(0xff6370,.14)
   const purple=flat(0xab46ec)
-  const snow=new T.MeshPhongMaterial({color:0x68dfff,emissive:0x003670,flatShading:true,transparent:true,opacity:.31,depthWrite:false})
-  const edges=new T.EdgesGeometry(crystal)
-  const frost=new T.LineBasicMaterial({color:0xe5ffff,transparent:true,opacity:.54,depthWrite:false})
-  const splinter=new T.OctahedronGeometry(1)
-  const frostTip=new T.MeshPhongMaterial({color:0xa1f6ff,emissive:0x2278ac,flatShading:true})
-  const bubbleMat=new T.ShaderMaterial({
-    transparent:true,depthWrite:false,
-    vertexShader:`varying vec3 n;
-      void main(){ n = normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader:`varying vec3 n;
-      void main(){
-        vec3 v=normalize(n);
-        float rim=pow(1.-abs(v.z),2.);
-        float gleam=smoothstep(.971, .999, dot(v,normalize(vec3(-.44,.68,.46))));
-        gl_FragColor=vec4(mix(vec3(.02,.87,.98),vec3(1.),rim+gleam),.065+rim+gleam*.8);
-      }`
-  })
   function ground(parent,geo,mat,r,height){
     const m=new T.Mesh(geo,mat)
     m.rotation.x=-Math.PI/2
@@ -100,21 +81,6 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio})
   const effects=[]
   const actors=cast.map(c=>{
     const {anchor}=c
-    const bubble=new T.Mesh(blob,bubbleMat)
-    bubble.scale.set(1.38,1.48,1.64)
-    anchor.add(at(bubble,0,1.28,0))
-    const cage=new T.Mesh(crystal,snow)
-    cage.scale.set(1.29,1.67,1.75)
-    cage.add(new T.LineSegments(edges,frost))
-    for(let i=0;i<12;i++){
-      const spike=new T.Mesh(splinter,frostTip)
-      const a=i*Math.PI/6
-      spike.position.set(.63*Math.cos(a),-.49,.66*Math.sin(a))
-      spike.scale.set(.16,i%2?.22:.34,.16)
-      spike.rotation.set(.46*Math.sin(a),a,-.46*Math.cos(a))
-      cage.add(spike)
-    }
-    anchor.add(at(cage,0,1.16,0))
     const stars=new T.Group()
     for(let i=0;i<4;i++){
       const bit=new T.Mesh(fivePoint,i%2?gold:purple)
@@ -130,9 +96,8 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio})
     }
     anchor.add(streaks)
     const target=ground(anchor,halo,red,1.23,.043)
-    c.cage=cage
     c.stars=stars
-    return {bubble,cage,stars,streaks,target}
+    return {stars,streaks,target}
   })
   function add(o,menu,chasing){
     const {obj,mixer}=make[chasing?K.Chicken:o.kind]()
@@ -168,6 +133,7 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio})
   function clear(){
     for(const [o,m] of models)remove(o,m)
     for(const e of effects)scene.remove(e.mesh)
+    impact.clear()
     status=''
     effects.length=0
     for(const actor of actors)for(const o of Object.values(actor))o.visible=false
@@ -179,27 +145,9 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio})
     mesh.position.z=p.z
     effects.push({mesh,life,radius,t:0})
   }
-  function zap(p){
-    const root=new T.Group()
-    const pts=[[0,1.37,0],[.54,2.25,0],[-.31,2.03,0],[.24,3.02,0],[-.18,3.02,0],[0,4.34,0]]
-      .map(v=>new T.Vector3(...v))
-    for(let i=1;i<pts.length;i++){
-      const d=pts[i].clone().sub(pts[i-1])
-      const bolt=new T.Mesh(tube,gold)
-      bolt.scale.set(.096,d.length+.083,.096)
-      bolt.position.copy(pts[i-1]).addScaledVector(d,.5)
-      bolt.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize())
-      root.add(bolt)
-    }
-    const light=new T.Mesh(blob,flash)
-    light.position.set(0,1.74,0)
-    light.scale.set(1.58,1.83,1.65)
-    root.add(light)
-    scene.add(at(root,p.x,0,p.z))
-    effects.push({mesh:root,light,life:.43,t:0})
-  }
   function event(e,local){
     const {p,kind}=e
+    impact.event(e,local)
     const me=p===local
     if(kind==='power'){
       const k=e.power.kind
@@ -209,7 +157,6 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio})
     }else if(kind==='blast'){
       wave(e.bomb,BLAST_RADIUS,red,.43)
     }else if(kind==='strike'){
-      zap(p)
       if(me)show('โดนฟ้าผ่า! ของในรถหาย',2)
     }else if(kind==='freeze'){
       if(me)show('โดนแช่แข็ง!',1.55)
@@ -243,7 +190,7 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio})
       at(m.root,o.x,.28,o.z)
       if(chasing){
         m.root.rotation.y=o.yaw
-        m.mixer.update(1.47*dt)
+        impact.chase(m,o,r.players[o.target],r,dt)
         continue
       }
       const remaining=(o.end-r.tick)/HZ
@@ -267,26 +214,21 @@ export function powerView({glb,scene,cast,view,icon,shadow,project,show,studio})
       if(e.t>=1){
         scene.remove(e.mesh)
         effects.splice(i,1)
-      }else if(e.radius)e.mesh.scale.setScalar(e.t*e.radius)
-      else{
-        e.mesh.scale.x=e.mesh.scale.z=1+.2*Math.sin(e.t*30)
-        e.light.material.opacity=.6*(1-e.t)**3
-      }
+      }else e.mesh.scale.setScalar(e.t*e.radius)
     }
     for(const p of r.players){
       const a=actors[p.id]
-      a.bubble.visible=!!p.guard
-      a.cage.visible=!!p.frozen
       a.stars.visible=!!p.stun
       a.stars.rotation.y+=dt*6
       a.streaks.visible=!!p.speed && !p.stun && !p.frozen && Math.hypot(p.vx,p.vz)>1
       a.target.visible=r.chickens.some(c=>c.target===p.id)
     }
+    impact.step(r,dt,menu)
     if(!menu)hud(r,r.players[r.human])
   }
   function showcase(renderer,dt){
     for(const m of demos)m.update(dt)
     renderer.render(gallery,cam)
   }
-  return {step,event,clear,showcase}
+  return {step,event,clear,showcase,art}
 }

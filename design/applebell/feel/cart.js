@@ -60,12 +60,12 @@ export function suspension(model){
   const cargo=new Set()
   const roll=spring(17,.56,.126),pitch=spring(22,.48,.11),sway=spring(21,.36,.14)
   const lean=spring(13,.59,.165)
-  let last=null,air=0,up=0,braking=false
+  let last=null,air=0,up=0,braking=false,tip=0
   function reset(){
     for(const spring of [roll,pitch,sway,lean])spring.reset()
     for(const w of wheels)w.spin=w.steer=0
     last=null
-    air=up=0
+    air=up=tip=0
     braking=false
     cargo.clear()
   }
@@ -117,6 +117,7 @@ export function suspension(model){
     pitch.step(-.0025*accel)
     sway.step(-.0041*turn)
     lean.step(.0027*turn)
+    tip=Math.max(0,tip-dt)
     if(air>0||up>0){
       up-=dt*16
       air=Math.max(0,air+dt*up)
@@ -134,13 +135,14 @@ export function suspension(model){
   // Called after the animation mixer. The basket banks about its axle.
   // Counter-rotate the wheels and compensate suspension travel at each corner.
   function apply(){
-    cart.position.z=.126+air
-    cart.rotation.set(pitch.value,roll.value,sway.value,'ZXY')
+    const kick=.41*Math.sin(PI*tip/.36)
+    cart.position.z=.126+air+.359*sin(kick)
+    cart.rotation.set(pitch.value-kick,roll.value,sway.value,'ZXY')
     inverse.copy(cart.quaternion).invert()
     for(const w of wheels){
       const b=w.bone
       b.position.copy(w.home).applyQuaternion(cart.quaternion)
-      b.position.z=0
+      b.position.z=-w.home.y*sin(kick)
       b.position.applyQuaternion(inverse)
       b.quaternion.copy(inverse)
         .multiply(q.setFromAxisAngle(vertical,w.steer+sway.value))
@@ -148,5 +150,5 @@ export function suspension(model){
     }
     return lean.value
   }
-  return {reset,remember,step,apply,jolt,add:(mesh,sku)=>cargo.add(grocery(mesh,sku))}
+  return {reset,remember,step,apply,jolt,wheelie(){tip=.36},add:(mesh,sku)=>cargo.add(grocery(mesh,sku))}
 }

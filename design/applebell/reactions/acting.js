@@ -54,6 +54,10 @@ export function acting(model,animations,name){
     s,tear:droplet(head),sweat:droplet(head),
     glint:accent(head,gem,gold),flash:accent(head,gem,milk)
   }))
+  const body=model.getObjectByName(name+'_Body')
+  body.material=body.material.clone()
+  const tint=body.material.color.clone()
+  const accents=new Map()
   const extra=[...cartBones,'Hips','Chest','ArmL','ArmR','LegL','LegR','Head','Cap','Shell','Tail','Tuft','Goggles','Streamer','Bow','EarL','EarR','Purse']
     .map(k=>model.getObjectByName(k)).filter(Boolean)
   const bones=Object.fromEntries(extra.map(b=>[b.name,b]))
@@ -100,6 +104,9 @@ export function acting(model,animations,name){
     restore()
     mixer.stopAllAction()
     active=expression=null
+    accents.clear()
+    body.material.color.copy(tint)
+    model.position.y=0
     for(const o of breath)o.visible=false
     for(const {tear,sweat,glint,flash} of sides)tear.visible=sweat.visible=glint.visible=flash.visible=false
   }
@@ -218,6 +225,58 @@ export function acting(model,animations,name){
       bones.Head.rotateY(-.31*lean)
       stretch()
     }
+    // Short overrides are in seconds, independent of each shopper's tempo.
+    body.material.color.copy(tint)
+    model.position.y=0
+    for(const [kind,age] of accents){
+      const a=age+dt
+      accents.set(kind,a)
+      const duration={strike:2,thaw:.53,blocked:.72,peck:.48}[kind]
+      if(a>=duration){accents.delete(kind);continue}
+      const u=a/duration
+      if(kind==='strike'){
+        const shock=clamp((a-.14)*19)*clamp((1.95-a)*3.1)
+        const flail=clamp((a-.13)*8)*clamp((1.58-a)*3)
+        body.material.color.multiplyScalar(1-.86*shock)
+        const pop=clamp((a-.16)/.56)
+        const launch=4*pop*(1-pop)
+        model.position.y=.19*launch
+        eyes(0)
+        set('BrowRaise',1)
+        mouth('Amazed')
+        turn(head,-.13*launch,.11*sin(43*a)*shock,.35*sin(34*a)*shock*clamp((a-1.32)*6))
+        if(name==='Mochi'){
+          bones.Cap.position.z+=.489*launch
+          bones.Cap.rotateY(.32*shock+.25*launch)
+        }else if(name==='Pip'){
+          bones.Tail.scale.multiplyScalar(1+.76*flail)
+          bones.Tail.rotateX(.33*flail)
+          bones.Tuft.scale.z*=1+.46*flail
+        }else if(name==='Boba'){
+          bones.Goggles.rotateY(.46*flail)
+          bones.Goggles.position.z+=.1*launch
+        }else{
+          for(const s of [-1,1]){
+            const ear=s===1?bones.EarL:bones.EarR
+            ear.rotateY(-s*(2.09+.15*sin(36*a))*flail)
+          }
+        }
+      }else if(kind==='blocked'){
+        eyes(0)
+        set('Joy.R',clamp(sin(PI*u)*1.3))
+        mouth('Smile')
+        turn(head,-.1,.24*sin(PI*u))
+      }else if(kind==='thaw'){
+        model.position.y=.24*sin(PI*u)
+        turn(head,-.15*sin(PI*u),0,.41*sin(PI*u*5)*sin(PI*u))
+        eyes(0,clamp(sin(PI*u)))
+        mouth('Laugh')
+      }else if(kind==='peck'){
+        model.position.y=.23*sin(PI*u)
+        turn(head,-.22*sin(PI*u),.27*sin(PI*u*2))
+        mouth('Amazed')
+      }
+    }
     const glitter=happy && ['Joy.L','Joy.R','Blink.L','Blink.R'].every(k=>weights[keys[k]]<.25)
     for(const {s,tear,glint,flash,sweat} of sides){
       const ear=s===1?bones.EarL:bones.EarR
@@ -251,7 +310,7 @@ export function acting(model,animations,name){
       }
     }
   }
-  return {step,reset}
+  return {step,reset,react(kind){accents.set(kind,0)}}
 }
 
 // Timed flourishes never interrupt a hard stun or a physics response.

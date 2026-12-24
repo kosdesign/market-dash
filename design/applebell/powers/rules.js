@@ -90,11 +90,14 @@ function detonate(r,bomb){
 function launch(r,p,power){
   const target=r.players.filter(q=>q!==p).sort((a,b)=>distance(p,a)-distance(p,b))[0]
   if(r.chickens.length>=2)r.chickens.shift()
-  r.chickens.push({id:power.id,owner:p.id,target:target.id,x:p.x,z:p.z,yaw:p.yaw,
+  r.chickens.push({id:power.id,owner:p.id,born:r.tick,target:target.id,x:p.x,z:p.z,yaw:p.yaw,
     vx:0,vz:0,end:r.tick+duration(CHICKEN_LIFE_TICKS)})
 }
 function chase(r,c) {
-  if(c.end<=r.tick)return false
+  if(c.end<=r.tick){
+    r.events.push({kind:'chickenEnd',c,result:'tired'})
+    return false
+  }
   const p=r.players[c.target]
   const path=route(c,p)
   c.yaw=Math.atan2(path.x,path.z)
@@ -103,12 +106,14 @@ function chase(r,c) {
   c.z+=Math.cos(c.yaw)*step
   confine(c)
   if(distance(c,p)>.82)return true
-  if(!block(r,p,K.Chicken) && !locked(p)){
+  const blocked=block(r,p,K.Chicken)
+  r.events.push({kind:'chickenEnd',c,result:blocked?'bounce':'tumble'})
+  if(!blocked && !locked(p)){
     p.parked=p.dash=0
     p.hit=31
     p.vx=12*Math.sin(c.yaw)
     p.vz=12*Math.cos(c.yaw)
-    r.events.push({kind:'peck',p})
+    r.events.push({kind:'peck',p,yaw:c.yaw})
   }
   return false
 }
@@ -125,8 +130,9 @@ function activate(r,p,power){
       if(guarded)continue
       q.stun=duration(THUNDER_STUN_TICKS)
       q.parked=0
-      for(const slot of q.order)if(slot.state==='cart')slot.state='need'
-      r.events.push({kind:'strike',p:q})
+      const cargo=q.order.filter(slot=>slot.state==='cart')
+      for(const slot of cargo)slot.state='need'
+      r.events.push({kind:'strike',p:q,cargo:cargo.map(s=>s.type)})
     }else if(guarded && !q.frozen){
       q.slow=duration(ICE_TICKS)
     }else{
@@ -140,6 +146,7 @@ function activate(r,p,power){
 
 export function startPowers(r) {
   for(const p of r.players){
+    if(p.frozen===1)r.events.push({kind:'thaw',p})
     for(const key of ['speed','guard','stun','frozen','slow'])if(p[key]>0)p[key]--
   }
   r.powers=r.powers.filter(o=>{

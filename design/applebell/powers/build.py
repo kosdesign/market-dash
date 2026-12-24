@@ -373,66 +373,67 @@ def ice():
     crest=pivot('IceFlake',ice,(0,-.257,.03),light)
     anim(crest,lambda t:(O,(0,60*(1-cos(t)),0),(1+.075*sin(t*3),1,1+.075*sin(t*3))))
 
-for make in [speed,shield,bomb,storm,chicken,ice]:make()
-scene.frame_set(1)
-bpy.context.view_layer.update()
-bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.gltf(filepath=str(out/'Powers.glb'),export_format='GLB',use_selection=True,
-    export_animations=True,export_animation_mode='SCENE',export_frame_range=True,export_force_sampling=True,
-    export_materials='NONE',export_vertex_color='ACTIVE',export_active_vertex_color_when_no_material=True,
-    export_texcoords=False)
-for i,o in enumerate(roots):
-    o.location=((i%3-1)*2.12,2.03 if i<3 else -2.03,.062)
-    o.rotation_euler.z=rad(-18 if i==0 else 6 if i%2 else -5)
-# Display case for the collection. No camera or scenery in the exported GLB.
-bpy.ops.mesh.primitive_plane_add(size=100)
-floor=bpy.context.object
-floor.name='Custard'
-mat=bpy.data.materials.new('Champagne')
-mat.use_nodes=True
-bs=mat.node_tree.nodes['Principled BSDF']
-bs.inputs['Base Color'].default_value=rgb('FFF0CB')
-bs.inputs['Emission Color'].default_value=rgb('FFE3BF')
-bs.inputs['Emission Strength'].default_value=.35
-floor.data.materials.append(mat)
-scene.world=bpy.data.worlds.new('Studio')
-scene.world.color=(.45,.38,.35)
-def aim(o,at):
-    o.rotation_euler=(V(at)-o.location).to_track_quat('-Z','Y').to_euler()
-for x,y,z,power,size,color in [(-4,-5,7,812,5,'FFEFDA'),(3,-2,5,447,5,'E1F6FF'),(1,3,5,665,4,'FFF2CF')]:
-    bpy.ops.object.light_add(type='AREA',location=(x,y,z))
-    lamp=bpy.context.object
-    lamp.data.energy=power
-    lamp.data.shape='DISK'
-    lamp.data.size=size
-    lamp.data.color=rgb(color)[:3]
-    aim(lamp,(0,0,0))
-bpy.ops.object.camera_add(location=(0,-10,6.37))
-cam=scene.camera=bpy.context.object
-aim(cam,(0,0,.81))
-cam.data.type='ORTHO'
-cam.data.ortho_scale=7.12
-scene.render.engine='CYCLES'
-scene.view_settings.view_transform='AgX'
-scene.view_settings.look='AgX - Medium High Contrast'
-scene.view_settings.exposure=-.39
-scene.cycles.samples=24
-scene.cycles.use_denoising=True
-scene.render.resolution_x=1800
-scene.render.resolution_y=1220
-scene.render.resolution_percentage=100
-scene.render.filepath='//Powers.png'
-scene.frame_set(9)
-for area in bpy.context.screen.areas:
-    if area.type=='VIEW_3D':
-        sp=area.spaces.active
-        sp.shading.color_type='VERTEX'
-        sp.overlay.show_overlays=False
-        sp.region_3d.view_perspective='CAMERA'
-        sp.camera=cam
-        sp.region_3d.view_camera_zoom=8
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'Powers.blend'),compress=True)
-if '--draft' in sys.argv:
-    scene.cycles.samples=4
-    scene.render.resolution_percentage=55
-bpy.ops.render.render(write_still=True)
+if __name__=='__main__':
+    for make in [speed,shield,bomb,storm,chicken,ice]:make()
+    scene.frame_set(1)
+    bpy.context.view_layer.update()
+    bpy.ops.object.select_all(action='SELECT')
+    bpy.ops.export_scene.gltf(filepath=str(out/'Powers.glb'),export_format='GLB',use_selection=True,
+        export_animations=True,export_animation_mode='SCENE',export_frame_range=True,export_force_sampling=True,
+        export_materials='NONE',export_vertex_color='ACTIVE',export_active_vertex_color_when_no_material=True,
+        export_texcoords=False)
+    for i,o in enumerate(roots):
+        o.location=((i%3-1)*2.12,2.03 if i<3 else -2.03,.062)
+        o.rotation_euler.z=rad(-18 if i==0 else 6 if i%2 else -5)
+    # Display case for the collection. No camera or scenery in the exported GLB.
+    bpy.ops.mesh.primitive_plane_add(size=100)
+    floor=bpy.context.object
+    floor.name='Custard'
+    mat=bpy.data.materials.new('Champagne')
+    mat.use_nodes=True
+    bs=mat.node_tree.nodes['Principled BSDF']
+    bs.inputs['Base Color'].default_value=rgb('FFF0CB')
+    bs.inputs['Emission Color'].default_value=rgb('FFE3BF')
+    bs.inputs['Emission Strength'].default_value=.35
+    floor.data.materials.append(mat)
+    scene.world=bpy.data.worlds.new('Studio')
+    scene.world.color=(.45,.38,.35)
+    def aim(o,at):
+        o.rotation_euler=(V(at)-o.location).to_track_quat('-Z','Y').to_euler()
+    for x,y,z,power,size,color in [(-4,-5,7,812,5,'FFEFDA'),(3,-2,5,447,5,'E1F6FF'),(1,3,5,665,4,'FFF2CF')]:
+        bpy.ops.object.light_add(type='AREA',location=(x,y,z))
+        lamp=bpy.context.object
+        lamp.data.energy=power
+        lamp.data.shape='DISK'
+        lamp.data.size=size
+        lamp.data.color=rgb(color)[:3]
+        aim(lamp,(0,0,0))
+    bpy.ops.object.camera_add(location=(0,-10,6.37))
+    cam=scene.camera=bpy.context.object
+    aim(cam,(0,0,.81))
+    cam.data.type='ORTHO'
+    cam.data.ortho_scale=7.12
+    scene.render.engine='CYCLES'
+    scene.view_settings.view_transform='AgX'
+    scene.view_settings.look='AgX - Medium High Contrast'
+    scene.view_settings.exposure=-.39
+    scene.cycles.samples=24
+    scene.cycles.use_denoising=True
+    scene.render.resolution_x=1800
+    scene.render.resolution_y=1220
+    scene.render.resolution_percentage=100
+    scene.render.filepath='//Powers.png'
+    scene.frame_set(9)
+    for area in bpy.context.screen.areas:
+        if area.type=='VIEW_3D':
+            sp=area.spaces.active
+            sp.shading.color_type='VERTEX'
+            sp.overlay.show_overlays=False
+            sp.region_3d.view_perspective='CAMERA'
+            sp.camera=cam
+            sp.region_3d.view_camera_zoom=8
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/'Powers.blend'),compress=True)
+    if '--draft' in sys.argv:
+        scene.cycles.samples=4
+        scene.render.resolution_percentage=55
+    bpy.ops.render.render(write_still=True)

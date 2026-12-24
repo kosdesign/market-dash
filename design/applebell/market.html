@@ -108,8 +108,8 @@ td img{width:3.7cqw;clip-path:circle(49%)}
 td:nth-child(2){text-align:left}
 td div{display:flex;align-items:center;gap:.44cqw}
 @media(orientation:portrait){body:after{content:'หมุนจอเป็นแนวนอนเพื่อเล่นเต็มจอ';position:absolute;top:12%;color:var(--paper)}}
-#reactionsBtn,#guideBtn{position:absolute;top:3%;right:1.5%;font-size:1.42cqw;gap:.3cqw;padding:.1cqw 1.1cqw .1cqw .54cqw;border-radius:4cqw}
-#reactionsBtn img,#guideBtn img,#buffs img{width:3.3cqw;height:3.3cqw}
+#labBtn,#reactionsBtn,#guideBtn{position:absolute;top:3%;right:1.5%;font-size:1.42cqw;gap:.3cqw;padding:.1cqw 1.1cqw .1cqw .54cqw;border-radius:4cqw}
+#labBtn img,#reactionsBtn img,#guideBtn img,#buffs img{width:3.3cqw;height:3.3cqw}
 #guide{z-index:8}
 #guide .panel{position:relative;padding:1.5cqw 2cqw}
 #guide p{margin:.28cqw 0 .62cqw}
@@ -147,13 +147,33 @@ td div{display:flex;align-items:center;gap:.44cqw}
 .rush #rushGlow{display:block;opacity:calc(.37 + var(--pulse)*.41)}
 .rush #timer{background:linear-gradient(#ef503a,#be2134);color:#fff8d8;box-shadow:inset 0 0 0 .15cqw #8c1d19,0 .32cqw #92290d,0 .5cqw 1cqw #6b1f2866;scale:calc(1 + var(--pulse)*.065);transform-origin:left center}
 .rush #timer:after{content:"»";font-size:2.24cqw;top:.37cqw;line-height:1.24;left:.85cqw;text-shadow:14.5cqw 0 #ffdc60}
+#world:before,#world:after{content:'';position:absolute;inset:0;pointer-events:none}
+#world:before{background:radial-gradient(ellipse,#372876,#171143);opacity:var(--night,0)}
+#world:after{box-shadow:inset 0 0 3.5cqw 1cqw #a9f6ff,inset 0 0 .75cqw .2cqw white;background:radial-gradient(ellipse farthest-corner,transparent 67%,#79ecff91 87%,#fff);opacity:var(--frost,0);z-index:1}
+#flash{position:absolute;inset:0;z-index:1;pointer-events:none;background:#fffac4;opacity:var(--flash,0)}
+#world.testing{scale:1.32;transform-origin:50% 56%}
+#world.testing:after{inset:13.6% 12.12% 10.67%}
+#labBtn{top:12%;background:#ffe07b}
+#lab{position:absolute;inset:0;z-index:4;pointer-events:none;font-size:1.42cqw;background:linear-gradient(#062e3950,transparent 18%,transparent 76%,#052e3699)}
+#lab header{display:flex;justify-content:space-between;align-items:center;padding:1.45cqw}
+#lab header .chip{height:3.7cqw;padding:0 1.6cqw}
+#labNote{margin-left:1cqw;color:#007862;border-left:.16cqw solid #e7c68a;padding-left:1cqw}
+#lab footer{position:absolute;bottom:3.4%;left:50%;transform:translateX(-50%);padding:.6cqw;gap:.6cqw;border-radius:2cqw;white-space:nowrap}
+#lab footer button{height:4.55cqw;border-radius:1.4cqw;padding:0 1.24cqw;background:#f3e5c0;gap:.25cqw}
+#lab #attacks{gap:.25cqw;border-right:.16cqw solid #e7c68a;padding-right:.6cqw}
+#lab #attacks button{padding:0 1cqw 0 .22cqw;background:transparent}
+#lab img{width:3.85cqw}
+#lab #attacks [aria-pressed=true],#lab #again{background:#ffbe29;color:#552c14;box-shadow:inset 0 -.28cqw #e89222}
+#lab #guard{padding-left:.36cqw}
+#lab #guard[aria-pressed=true],#labRace{background:#00755e;color:white}
 </style>
 <main>
-<div id="world"></div>
+<div id="world"><div id="flash"></div></div>
 <div id="loading">กำลังเปิดร้าน…</div>
 <section id="lobby" hidden>
   <button id="reactionsBtn" class="chip" title="ท่าทาง (R)"><img alt="">ท่าทาง</button>
   <button id="guideBtn" class="chip" title="ไอเทม (I)"><img alt="">ไอเทม</button>
+  <button id="labBtn" class="chip" title="ทดลองพลัง (V)"><img alt="">ทดลองพลัง</button>
   <div id="logo"><i class="flag"></i><h1>Market <em>Dash</em></h1><i class="flag"></i></div>
   <div id="intro">แข่งกับบอต 3 ตัว &nbsp;·&nbsp; เก็บตามใบสั่ง จอดส่งที่ <b>PAY</b> &nbsp;·&nbsp; คะแนนสูงสุดชนะ</div>
   <div id="dock" class="panel row">
@@ -163,6 +183,25 @@ td div{display:flex;align-items:center;gap:.44cqw}
     <button id="start" class="cta">เริ่มแข่ง</button>
   </div>
   <div id="instructions"><span><b>WASD / ↑ ↓ ← →</b> หรือลากเพื่อเข็น</span><span><b>Space</b> พุ่งชน</span><span>จอด <b>1 วินาที</b> เพื่อส่งของ</span></div>
+</section>
+<section id="lab" hidden>
+  <header>
+    <button id="labExit" class="chip" title="Esc">‹ กลับ</button>
+    <div class="chip">ทดลองพลัง <span id="labNote"></span></div>
+    <button id="miss" class="chip" hidden></button>
+    <button id="labRace" class="chip">เริ่มแข่ง ›</button>
+  </header>
+  <footer class="row panel">
+    <div class="row" id="attacks">
+      <button title="1"><img alt="">น้ำแข็ง</button>
+      <button title="2"><img alt="">ฟ้าผ่า</button>
+      <button title="3"><img alt="">ไก่ชน</button>
+      <button title="4"><img alt="">ระเบิด</button>
+    </div>
+    <button id="guard" title="สลับโล่ (G)"><img alt=""><span></span></button>
+    <button id="defend" title="สลับฝ่าย"></button>
+    <button id="again" title="Space">↻ ดูอีกครั้ง</button>
+  </footer>
 </section>
 <section id="hud" hidden>
   <div id="rushGlow"></div>

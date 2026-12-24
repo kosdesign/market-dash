@@ -32,15 +32,15 @@ export function cameraFeel(world,hud,toggle,preference){
   preference.addEventListener('change',e=>set(e.matches))
   set(reduced)
 
-  // Only close, hard contacts with the human cart can interrupt time.
-  function hit(nx,nz){
+  // A shared impact clock keeps hits and global storms from stacking pauses.
+  function hit(nx,nz,seconds=3/HZ,strength=1){
     if(reduced || cooldown>0)return
     const d=Math.hypot(nx,nz)||1
-    x=nx/d
-    z=nz/d
+    x=nx/d*strength
+    z=nz/d*strength
     shake=.235
     cooldown=.4
-    hold=3/HZ
+    hold=seconds
   }
   function advance(dt){
     const frozen=Math.min(dt,hold)

@@ -19,7 +19,7 @@ const page = readFileSync(local('market.html'),'utf8').replace('HALL_IMAGE', hal
   .replace('OUTFIT_FONT', font.toString('base64'))
 const license = readFileSync(local('../../node_modules/three/LICENSE'),'utf8')
 const models = [asset(out + 'Market.glb'), asset('../mochi-mint/animated/Mochi.glb'),
-  asset('../friends/Pip.glb'), asset('../friends/Boba.glb'), asset('../friends/Miso.glb'), asset('powers/Powers.glb')]
+  asset('../friends/Pip.glb'), asset('../friends/Boba.glb'), asset('../friends/Miso.glb'), asset('powers/Powers.glb'), asset('impact/Impact.glb')]
 const script = result[0].output[0].code.replaceAll('</script>', '<\\/script>')
 writeFileSync(local(out + 'Applebell.html'), page + '\n<!-- ' + license + fontLicense + ' -->\n<script>const models=' +
   JSON.stringify(models) + ';' + script + '</script>')
