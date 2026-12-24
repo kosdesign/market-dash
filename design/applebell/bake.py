@@ -30,7 +30,7 @@ bpy.ops.export_scene.gltf(
 if '--models-only' in sys.argv:
     sys.exit(0)
 for c in scene.collection.children:
-    if c.name.startswith(('05', '06', '08', '09', '11', '12')):
+    if c.name.startswith(('05', '06', '08', '09', '11', '12', '13')):
         c.hide_render = True
 scene.cycles.samples = 18
 scene.render.filepath = str(out / 'Hall.png')

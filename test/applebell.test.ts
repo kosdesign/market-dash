@@ -177,6 +177,9 @@ test('all three bots finish multiple lists in either length without free points'
         assert.ok(p.x>=1.55 && p.x<=26.45 && p.z>=3.29 && p.z<=18.5)
       }
       assert.ok(r.events.some(e=>e.kind==='dash'))
+      const pickups=r.events.filter(e=>e.kind==='power' && e.p.bot)
+      assert.equal(new Set(pickups.map(e=>e.p.id)).size,3)
+      assert.ok(r.events.some(e=>e.kind==='blast'))
     }
   }
 })

@@ -107,10 +107,29 @@ td img{width:3.7cqw;clip-path:circle(49%)}
 td:nth-child(2){text-align:left}
 td div{display:flex;align-items:center;gap:.44cqw}
 @media(orientation:portrait){body:after{content:'หมุนจอเป็นแนวนอนเพื่อเล่นเต็มจอ';position:absolute;top:12%;color:var(--paper)}}
+#guideBtn{position:absolute;top:3%;right:1.5%;font-size:1.42cqw;gap:.3cqw;padding:.1cqw 1.1cqw .1cqw .54cqw;border-radius:4cqw}
+#guideBtn img,#buffs img{width:3.3cqw;height:3.3cqw}
+#guide{z-index:8}
+#guide .panel{position:relative;padding:1.5cqw 2cqw}
+#guide p{margin:.28cqw 0 .62cqw}
+#closeGuide{position:absolute;top:1.3cqw;right:1.5cqw;background:#145944;color:white;font-size:2.4cqw;width:3.3cqw;height:3.3cqw;border-radius:50%}
+#gridview{position:relative;width:60cqw;height:40cqw}
+#gridview canvas{pointer-events:none}
+#cards{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);height:100%}
+#cards div{border-radius:1.6cqw;margin:.34cqw;background:color-mix(in srgb,var(--tone) 11%,white);border:.16cqw solid color-mix(in srgb,var(--tone) 26%,white);padding:12.2cqw .66cqw 0}
+#cards strong{display:block;color:var(--tone);font-size:1.74cqw;line-height:1.5}
+#cards span{display:block;font-size:1.16cqw;line-height:1.4;text-wrap:balance}
+#buffs{position:absolute;display:flex;left:1.4%;bottom:8.8%;gap:.3cqw}
+#buffs span,.danger{color:white;font-size:1.2cqw;display:flex;align-items:center;border:.16cqw solid white;border-radius:3cqw;box-shadow:0 .25cqw .3cqw #48240942}
+#buffs span{padding:0 .86cqw 0 .1cqw}
+.danger{position:absolute;translate:-50% -100%;z-index:2;pointer-events:none;background:#c32449;padding:.12cqw .66cqw}
+.urgent{animation:alert .42s infinite alternate}
+@keyframes alert{to{scale:1.32;background:#fc3726}}
 </style>
 <main>
 <div id="loading">กำลังเปิดร้าน…</div>
 <section id="lobby" hidden>
+  <button id="guideBtn" class="chip" title="ไอเทม (I)"><img alt="">ไอเทม</button>
   <div id="logo"><i class="flag"></i><h1>Market <em>Dash</em></h1><i class="flag"></i></div>
   <div id="intro">แข่งกับบอต 3 ตัว &nbsp;·&nbsp; เก็บตามใบสั่ง จอดส่งที่ <b>PAY</b> &nbsp;·&nbsp; คะแนนสูงสุดชนะ</div>
   <div id="dock" class="panel row">
@@ -125,6 +144,7 @@ td div{display:flex;align-items:center;gap:.44cqw}
   <div id="order" class="chip"></div>
   <div id="timer" class="chip"></div>
   <div id="scores" class="row"><button id="pause" class="chip" aria-label="พักเกม"></button></div>
+  <div id="buffs"></div>
   <div id="tip" class="chip"></div>
   <button id="dash" class="cta"><span>» Dash</span></button>
   <div id="toast" role="status" hidden></div><div id="stick" hidden><i></i></div>
@@ -135,7 +155,15 @@ td div{display:flex;align-items:center;gap:.44cqw}
   <div class="panel">
     <h2 id="title"></h2><p id="details"></p>
     <table id="results" hidden></table>
-    <div class="row"><button class="alt" id="home">เลือกตัวละคร</button><button class="cta" id="primary">เล่นอีกครั้ง</button></div>
+    <div class="row"><button class="alt" id="home">เลือกตัวละคร</button><button class="alt" id="help">ไอเทม</button><button class="cta" id="primary">เล่นอีกครั้ง</button></div>
+  </div>
+</section>
+<section class="modal" id="guide" role="dialog" aria-modal="true" aria-labelledby="guideTitle" hidden>
+  <div class="panel">
+    <button id="closeGuide" aria-label="ปิด">×</button>
+    <h2 id="guideTitle">ไอเทมพิเศษ</h2>
+    <p>เข็นรถผ่านเพื่อใช้ทันที ยกเว้นระเบิดดาว ให้รีบหนีออกจากวงแดง!</p>
+    <div id="gridview"><div id="cards"></div></div>
   </div>
 </section>
 </main>

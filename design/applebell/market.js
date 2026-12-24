@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { powerView } from './powers/view.js'
 import { marketMotion } from './motion.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { GOODS } from '../../shared/game.ts'
@@ -13,7 +14,7 @@ async function load(data) {
 }
 const clamp = T.MathUtils.clamp
 async function openShop() {
-  const [{scene, animations:marketClips}, mochi, pip, boba, miso] = await Promise.all(models.map(load))
+  const [{scene, animations:marketClips}, mochi, pip, boba, miso, powerGLB] = await Promise.all(models.map(load))
   const renderer = new T.WebGLRenderer({alpha:true, antialias:true})
   renderer.setPixelRatio(Math.min(1.6, devicePixelRatio))
   renderer.toneMapping = T.NeutralToneMapping
@@ -60,8 +61,11 @@ async function openShop() {
   grad.addColorStop(0,'#6432189f');grad.addColorStop(.55,'#6432184f');grad.addColorStop(1,'#64321800')
   ctx.fillStyle=grad;ctx.fillRect(0,0,96,96)
   const shadowTex=new T.CanvasTexture(canvas)
+  const shadowPlane=new T.PlaneGeometry(1,1)
+  const shadowMat=new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false})
   function shadow(parent,x,z,w,d,y) {
-    const o=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false}))
+    const o=new T.Mesh(shadowPlane,shadowMat)
+    o.scale.set(w,d,1)
     o.rotation.x=-Math.PI/2;o.position.set(x,y,z);parent.add(o)
   }
   shadow(scene,14.26,10.87,7.62,7.44,.251)
@@ -188,6 +192,7 @@ async function openShop() {
     shopper(mochi,'Mochi','#06765c',0),shopper(pip,'Pip','#d94b19',.68),
     shopper(boba,'Boba','#275dbe',1.33),shopper(miso,'Miso','#c82b65',1.94)
   ]
+  const powers=powerView({glb:powerGLB,scene,cast,view,icon,shadow,project,burst,show,studio})
   renderer.setSize(view.clientWidth,view.clientHeight)
   const idle=[
     {x:9.35,z:14.37,yaw:.56},{x:18.75,z:8.96,yaw:-.79},
@@ -275,6 +280,7 @@ async function openShop() {
   }
   function events(){
     for(const e of race.events){
+      powers.event(e,race.players[selected])
       const {p}=e
       if(e.kind==='pickup')pickup(p,e.slot,e.source)
       if(e.kind==='dash')burst(p.x,p.z,6,false)
@@ -284,6 +290,7 @@ async function openShop() {
       }
       if(e.kind==='spill'){
         spill(e.drop)
+        if(e.bomb)continue
         if(p.id===selected)show('ของหล่น!  '+GOODS[e.drop.type][1]+'  รีบเก็บคืน')
         else if(race.players[selected].bump && !race.players[selected].hit)show(cast[p.id].name+' ทำ '+GOODS[e.drop.type][1]+' หล่น')
       }
@@ -318,6 +325,7 @@ async function openShop() {
     last=performance.now()
     lastList=''
     motion.reset()
+    powers.clear()
     for(const s of spills.values()){
       scene.remove(s.root)
       s.marker.material.dispose()
@@ -352,6 +360,7 @@ async function openShop() {
     release()
     pausedFrom=mode
     mode='paused'
+    $('#help').hidden=false
     $('#title').textContent='พักเกม'
     $('#details').innerHTML='หยิบของตามใบสั่ง จอดที่ PAY 1 วินาที<br>ชิ้นละ 10 คะแนน ครบใบเพิ่มอีก 20<br>พุ่งชนให้ของหล่นได้เมื่ออยู่นอกช่อง PAY'
     $('#results').hidden=true
@@ -371,6 +380,8 @@ async function openShop() {
   function finish(){
     release()
     mode='finished'
+    powers.clear()
+    $('#help').hidden=true
     const list=ranking(race),winners=list.filter(o=>o.rank===1)
     const rank=list.find(o=>o.p.id===selected).rank
     champions=winners.map(({p})=>cast[p.id])
@@ -414,13 +425,37 @@ async function openShop() {
   document.onvisibilitychange=()=>{
     if(document.hidden && (mode==='playing'||mode==='countdown'))pause()
   }
+  const guide=$('#guide'),grid=$('#gridview')
+  observer.observe(grid)
+  function toggleGuide(){
+    if(mode==='finished')return
+    if(guide.hidden){
+      if(mode!=='menu' && mode!=='paused')pause()
+      guide.hidden=false
+      grid.append(screen)
+      $('#closeGuide').focus()
+    }else{
+      guide.hidden=true
+      view.append(screen)
+      document.activeElement.blur()
+    }
+    dialog.inert=$('#lobby').inert=$('#hud').inert=!guide.hidden
+    resize()
+    if(guide.hidden && mode==='paused')renderer.render(scene,camera)
+  }
+  $('#guideBtn').onclick=$('#closeGuide').onclick=$('#help').onclick=toggleGuide
   window.onkeydown=e=>{
+    if(!e.repeat && (e.code==='KeyI' || (!guide.hidden && e.code==='Escape'))){
+      toggleGuide()
+      return
+    }
+    if(!guide.hidden)return
     if(e.code==='Escape' || e.code==='KeyP'){
       if(!e.repeat)pause()
       return
     }
     if(mode==='menu' && /^Digit[1-4]$/.test(e.code))choose(Number(e.code.at(-1))-1)
-    if(e.code==='Enter' && !e.repeat && mode==='menu'){
+    if(e.code==='Enter' && !e.repeat && mode==='menu' && e.target!==$('#guideBtn')){
       e.preventDefault()
       reset(false)
       return
@@ -478,9 +513,9 @@ async function openShop() {
       p.lane>=0 && held?'ปล่อยปุ่มเพื่อส่งของ':!p.order.some(s=>s.state==='need')?'ครบแล้ว! จอดที่ PAY 1 วินาที':
       held?'ในรถ '+held+' ชิ้น  ·  เก็บต่อหรือจอดส่งที่ PAY':'เก็บของตามใบสั่ง  ·  จอดส่งที่ PAY'
     toast.hidden=race.tick>=noticeEnd
-    dash.disabled=!!p.cooldown || p.lane>=0 || mode!=='playing'
+    dash.disabled=!!(p.cooldown || p.frozen || p.stun || p.slow) || p.lane>=0 || mode!=='playing'
     dash.style.setProperty('--charge',p.cooldown?(1-p.cooldown/COOLDOWN)*100+'%':'0%')
-    dash.firstChild.textContent=p.lane>=0?'เขต PAY':p.cooldown?(p.cooldown/HZ).toFixed(1)+' s':'» Dash'
+    dash.firstChild.textContent=p.frozen?'แช่แข็ง':p.stun?'มึน':p.slow?'ช้าลง':p.lane>=0?'เขต PAY':p.cooldown?(p.cooldown/HZ).toFixed(1)+' s':'» Dash'
     cues.hidden=countdown===0 && race.tick>36
     const cue=countdown?String(Math.ceil(countdown/HZ)):'GO!'
     if(cues.textContent!==cue){
@@ -510,6 +545,11 @@ async function openShop() {
   function frame(now) {
     const dt=clamp((now-last)/1000,0,.25)
     last=now
+    if(!guide.hidden){
+      powers.showcase(renderer,dt)
+      requestAnimationFrame(frame)
+      return
+    }
     if(mode==='playing' || mode==='countdown')advance(dt)
     if(mode==='finished')victory(dt)
     else if(mode!=='paused'){
@@ -517,7 +557,7 @@ async function openShop() {
       for(const p of race.players) {
         const me=p.id===selected
         const moving=Math.hypot(p.vx,p.vz)>.25
-        const pose=menu?'Idle':p.hit?'Hit':p.dash?'Dash':p.parked?'Checkout':moving?'Run':'Idle'
+        const pose=menu?'Idle':p.frozen?'Frozen':p.stun?'Stunned':p.hit?'Hit':p.dash?'Dash':p.parked?'Checkout':moving?'Run':'Idle'
         cast[p.id].step(menu?{...p,...idle[p.id]}:p,pose,dt,me)
         if(p.dash || (Math.abs(p.turn)>.48 && moving))burst(p.x,p.z,1,false)
       }
@@ -528,6 +568,7 @@ async function openShop() {
       syncSpills()
       debris(dt)
       const behind=!menu && local.z<centerZ && local.z>4.8 && Math.abs(local.x-14)<2.3
+      powers.step(race,dt,menu)
       motion.step(dt,behind,local.lane,local.parked/PARK)
       if(!menu)hud(local)
       renderer.render(scene,camera)
