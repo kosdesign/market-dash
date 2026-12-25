@@ -14,6 +14,7 @@ const send=(ws:WebSocket,msg:unknown)=>{if(ws.readyState===WebSocket.OPEN)ws.sen
 
 export class AppleMatch {
   seconds:number;
+  stageVotes=new WeakMap<Player,'applebell'|'moonberry'>();
   votes=new Set<number>();
   lastChat=new WeakMap<Player,number>();
   ready=new WeakSet<Player>();
@@ -40,7 +41,7 @@ export class AppleMatch {
     for(const p of r.players)if(!connected(p)||p===host)this.ready.delete(p);
     const msg={type:'party',room:r.id,host:host?.seat,seconds:this.seconds,
       platform:!!r.platform,phase:r.platform?.phase,remaining:r.platform?Math.max(0,r.platform.deadline-Date.now()):0,
-      players:r.players.filter(p=>!p.forfeited).map(p=>({seat:p.seat,name:p.name,photo:p.photo,avatar:p.character,online:connected(p),ready:this.ready.has(p)}))};
+      players:r.players.filter(p=>!p.forfeited).map(p=>({seat:p.seat,name:p.name,photo:p.photo,avatar:p.character,stageVote:this.stageVotes.get(p)??null,online:connected(p),ready:this.ready.has(p)}))};
     for(const p of r.players)if(connected(p))send(p.socket!,msg);
   }
 
@@ -98,6 +99,16 @@ export class AppleMatch {
       return;
     }
     if(r.phase!=='lobby')return;
+    if(msg.type==='vote-stage'){
+      const stage=msg.stage, now=Date.now();
+      if(stage!=='applebell' && stage!=='moonberry')return;
+      if(r.platform && (r.platform.phase!=='selecting'||now>=r.platform.deadline))return;
+      if(this.stageVotes.get(p)===stage)return;
+      this.stageVotes.set(p,stage);
+      this.lobby(r);
+      if(r.platform)this.setup(r,now);
+      return;
+    }
     if(msg.type==='ping'){
       send(p.socket!,{type:'pong'});
       return;
@@ -139,10 +150,21 @@ export class AppleMatch {
       setup.phase='selecting';
       setup.deadline=now+CHARACTER_PICK_MS;
       this.lobby(r);
-    }else if(setup.phase==='selecting' && (expired || (all && online.every(p=>p.character!==undefined)))){
+    }else if(setup.phase==='selecting' && (expired || (all && online.every(p=>p.character!==undefined && this.stageVotes.has(p))))){
       this.start(r,now);
     }
     return true;
+  }
+
+  chooseStage(online:Player[]){
+    let day=0,night=0;
+    for(const p of online){
+      const vote=this.stageVotes.get(p);
+      if(vote==='applebell')day++;
+      if(vote==='moonberry')night++;
+    }
+    if(day===night && day>0)return randomInt(2)?'moonberry':'applebell';
+    return night>day?'moonberry':'applebell';
   }
 
   start(r:Room,now:number){
@@ -152,7 +174,7 @@ export class AppleMatch {
     for(const p of r.players)if(!connected(p)){p.forfeited=true;p.expires=0;}
     for(const p of online)if(p.character===undefined)this.assign(r,p,null);
     const roster=online.map(p=>({seat:p.seat,name:p.name,avatar:p.character}));
-    this.race=networkRace(roster,this.seconds,randomInt(2**32));
+    this.race=networkRace(roster,this.seconds,randomInt(2**32),this.race?.stage??this.chooseStage(online));
     r.phase='playing';
     this.began=now;
     r.startedAt=now+3000;

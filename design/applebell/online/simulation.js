@@ -1,5 +1,6 @@
 // The server and browser advance the same two 60 Hz steps for each 30 Hz
 // input frame. Only the server can create a frame or declare a result.
+import {stock as nightStock,pads as nightPads} from '../../moonberry/rules.js'
 import { createRace, HZ, tick } from '../race.js'
 
 // Blender Pickup 00–11 and Checkout 1–3 in world space. Checked against the
@@ -13,13 +14,14 @@ export const stock=[
 export const pads=[8.93,14,19.07].map(x=>({x:Math.fround(x),z:Math.fround(17.928)}))
 export const countdownTicks=3*HZ
 
-export function networkRace(roster,seconds,seed){
-  const race=createRace(stock,pads,-1,seconds,undefined,roster.length)
+export function networkRace(roster,seconds,seed,stage='applebell'){
+  const night=stage==='moonberry'
+  const race=createRace(night?nightStock:stock,night?nightPads:pads,-1,seconds,undefined,roster.length,night)
   race.players.forEach((p,i)=>{
     const {name,seat,avatar}=roster[i]
     Object.assign(p,{name,seat,avatar,out:false})
   })
-  return Object.assign(race,{seed,random(){
+  return Object.assign(race,{stage,seed,random(){
     this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0
     return this.seed/4294967296
   }})

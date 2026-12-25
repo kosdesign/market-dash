@@ -239,7 +239,7 @@ setInterval(()=>{
     if(!r.apple.advance(r,now))continue;
     for(const p of r.players)if(p.socket)send(p.socket,{type:'result',players:publicResult(r)});
     if(naka&&r.platform)void naka.reportResult({
-      sessionId:r.platform.sessionId,startedAt:r.startedAt,endedAt:now,map:'applebell',
+      sessionId:r.platform.sessionId,startedAt:r.startedAt,endedAt:now,map:r.apple.race!.stage,
       players:rankings(r).map(p=>({userId:p.userId!,rank:p.rank,score:p.score,playtimeSec:r.apple.playtime(p.seat)}))
     }).catch(logResults);
   }

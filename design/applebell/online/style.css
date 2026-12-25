@@ -94,3 +94,15 @@
 .multiplayer #cue[data-signal="GO!"]{--red:#57ed95;--amber:#57ed95;--go:#57ed95;color:#81ffae}
 
 #roster .partyPhoto{position:absolute;left:-1.39cqw;top:-1.2cqw;width:2.88cqw;height:2.88cqw;border-radius:50%;border:.18cqw solid white;object-fit:cover;background:var(--paper)}
+
+#stageVote,#winnerStage{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+#stageVote{top:21%;text-align:center}
+#stageVote .row{gap:1.15cqw}
+#stageVote button{background:#096853;color:white;border:.24cqw solid white;box-shadow:0 .36cqw #053e39;padding:.64cqw 1.2cqw;gap:.75cqw;font-size:1.62cqw;border-radius:1.65cqw}
+#stageVote [data-stage=moonberry]{background:#553693;box-shadow:0 .36cqw #341d60}
+#stageVote button[aria-pressed=true]{border-color:#ffdf58;outline:.19cqw solid #7e481f}
+#stageVote b{border-radius:50%;min-width:2.35cqw;line-height:2.35cqw;background:#fff6de;color:#34225a}
+#stageVote [aria-pressed=true] b{background:#ffdf58}
+#stageHint,#winnerStage{background:#251444eb;color:#fff6df;border-radius:2cqw;padding:.35cqw 1.25cqw}
+#stageHint{display:inline-block;margin-top:.7cqw;font-size:1.24cqw}
+#winnerStage{top:29%;font-size:2cqw;border:.18cqw solid #ffdf58}

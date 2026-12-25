@@ -51,14 +51,17 @@ if(process.argv.includes('--festival')){
   await sharp(local('../../output/moonberry/Plaza.png')).webp({quality:94}).toFile(local(festivalDir+'Plaza.webp'))
   writeFileSync(local(festivalDir+'Festival.glb.gz'),gzipSync(readFileSync(local('../../output/moonberry/Festival.glb')),{level:9}))
 }
+models.push(pack(gunzipSync(readFileSync(local(festivalDir+'Festival.glb.gz')))))
+const plaza=readFileSync(local(festivalDir+'Plaza.webp'))
+const sounds={...soundtrack(false),...soundtrack(true)}
 for(const night of [false,true]){
   const name=night?'Moonberry':'Applebell'
-  if(night)models[0]=pack(gunzipSync(readFileSync(local(festivalDir+'Festival.glb.gz'))))
   const html=page.replace('MARKET_ID',name.toLowerCase())
     .replace('Applebell Market',night?'Moonberry Night Market':'Applebell Market')
     .replace('SWITCH_ICON',night?'☀':'☾').replace('SWITCH_NAME',night?'Applebell Market':'Moonberry Night Market')
-    .replace('HALL_IMAGE',(night?readFileSync(local(festivalDir+'Plaza.webp')):hall).toString('base64')) + '\n<!-- ' + license + fontLicense + ' -->\n<script>const models=' +
-    JSON.stringify(models) + ', soundFiles=' + JSON.stringify(soundtrack(night)) + ';' + script + '</script>'
+    .replace('HALL_IMAGE',hall.toString('base64'))
+    .replace('PLAZA_IMAGE',plaza.toString('base64')) + '\n<!-- ' + license + fontLicense + ' -->\n<script>const models=' +
+    JSON.stringify(models) + ', soundFiles=' + JSON.stringify(sounds) + ';' + script + '</script>'
   mkdirSync(local(out),{recursive:true})
   writeFileSync(local(out+name+'.html'),html)
   if(process.argv.includes('--web')){

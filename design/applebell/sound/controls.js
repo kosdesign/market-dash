@@ -3,7 +3,7 @@ import { director } from './director.js'
 
 const $=s=>document.querySelector(s)
 const storage='applebell-audio-v1'
-export function setupAudio(files,cast){
+export function setupAudio(files,cast,night=false){
   const prefs={music:55,ambience:43,effects:85,voices:87,muted:false}
   try{
     const saved=JSON.parse(localStorage.getItem(storage))
@@ -12,10 +12,14 @@ export function setupAudio(files,cast){
     }
     prefs.muted=saved?.muted===true
   }catch{/* Some local HTML viewers disable storage. */}
-  const mix=mixer(files,prefs)
+  const mix=mixer(files,prefs,night)
   const game=director(mix)
   const panel=$('#audioPanel'),muteBtn=$('#mute'),openBtn=$('#soundOpen')
-  panel.querySelector('[name=ambience]').parentElement.hidden=!files.NightMarket
+  function setMarket(value){
+    panel.querySelector('[name=ambience]').parentElement.hidden=!value
+    mix.setMarket(value)
+  }
+  setMarket(night)
   const controls=[...panel.querySelectorAll('input')]
   function update(save=true){
     mix.volume()
@@ -83,5 +87,5 @@ export function setupAudio(files,cast){
     if(e.target.closest('button') && !e.target.closest('#voices,#cast,#pauseSound'))mix.play('tap',.31)
   },true)
   update(false)
-  return {...game,pause:mix.pause,select:id=>mix.voice(id,'hello'),results:()=>mix.reset()}
+  return {...game,setMarket,pause:mix.pause,select:id=>mix.voice(id,'hello'),results:()=>mix.reset()}
 }

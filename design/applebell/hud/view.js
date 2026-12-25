@@ -259,6 +259,9 @@ export function raceHud({cast,icons,powers,film,screenPoint,products=GOODS}){
     if(dash.firstChild.textContent!==dashText)dash.firstChild.textContent=dashText
     if(charging && !dash.disabled){animate(dash,bounce);sparkle(dash)}
     charging=!!p.cooldown || (charging && dash.disabled)
+    const winner=$('#winnerStage')
+    winner.hidden=!countdown || !r.stage
+    if(!winner.hidden)winner.textContent=r.moonberry?'🌙 Moonberry Night Market':'🍎 Applebell Market'
     const cues=$('#cue')
     cues.hidden=countdown===0 && r.tick>36
     const cue=countdown?String(Math.ceil(countdown/HZ)):'GO!'

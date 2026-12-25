@@ -42,12 +42,12 @@ const mock=createServer(async(req,res)=>{
   }
   if(req.url==='/internal/game-sessions/'+session.sessionId+'/result'){
     attempts++
-    assert.equal(payload.map,'applebell')
+    assert.ok(['applebell','moonberry'].includes(payload.map))
     assert.deepEqual(payload.players.map(p=>p.userId).sort(),roster.map(p=>p.userId))
     assert(payload.players.every(p=>Number.isInteger(p.score)&&p.rank>=1&&p.rank<=count&&p.playtimeSec>=0&&p.playtimeSec<=240))
     if(attempts===1){first=body;console.log('Simulating HTTP 503');return respond(503,null)}
     assert.equal(body,first)
-    console.log('Result accepted',payload.players.map(({rank,score,playtimeSec})=>[rank,score,playtimeSec]))
+    console.log('Result accepted',payload.map,payload.players.map(({rank,score,playtimeSec})=>[rank,score,playtimeSec]))
     session.status='finished'
     return respond(200,{replayed:false})
   }

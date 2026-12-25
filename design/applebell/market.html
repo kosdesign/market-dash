@@ -123,6 +123,7 @@ td div{display:flex;align-items:center;gap:.44cqw}
 #cameraMotion[aria-pressed=true]{color:white;background:#105d50}
 #rushGlow{display:none;position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 2.6cqw #ff4a1cbd,inset 0 0 .35cqw .18cqw #ffca44}
 .rush #rushGlow{display:block;opacity:calc(.37 + var(--pulse)*.41)}
+body[data-market=moonberry] #world{background-image:url(data:image/webp;base64,PLAZA_IMAGE)}
 #world:before,#world:after{content:'';position:absolute;inset:0;pointer-events:none}
 #world:before{background:radial-gradient(ellipse,#372876,#171143);opacity:var(--night,0)}
 #world:after{box-shadow:inset 0 0 3.5cqw 1cqw #a9f6ff,inset 0 0 .75cqw .2cqw white;background:radial-gradient(ellipse farthest-corner,transparent 67%,#79ecff91 87%,#fff);opacity:var(--frost,0);z-index:1}
@@ -224,6 +225,13 @@ body[data-market=moonberry] #soundOpen{left:auto;right:1.5%}
     </form>
     <div id="party" hidden>
       <div id="invite"><button id="copyCode" title="Copy room code"></button><button id="copyLink">Copy invite link</button></div>
+      <div id="stageVote" role="group" aria-label="Vote for a market" hidden>
+        <div class="row">
+          <button data-stage="applebell">🍎 Applebell Market <b>0</b></button>
+          <button data-stage="moonberry">🌙 Moonberry Night Market <b>0</b></button>
+        </div>
+        <div id="stageHint" aria-live="polite"></div>
+      </div>
       <div id="choosing" hidden></div><div id="ping">Connecting…</div><div id="roster"></div>
       <button id="ready" class="cta">Ready</button>
       <div id="choices"></div>
@@ -297,7 +305,7 @@ body[data-market=moonberry] #soundOpen{left:auto;right:1.5%}
   <div id="presence" role="status" hidden></div>
   <button id="dash" class="cta"><span>» Dash</span></button>
   <div id="toast" role="status" hidden></div><div id="stick" hidden><i></i></div>
-  <div id="cue" hidden></div>
+  <div id="winnerStage" hidden></div><div id="cue" hidden></div>
 </section>
 <section id="dialog" class="modal" hidden>
   <div id="victory" hidden><strong>★ APPLEBELL PODIUM ★</strong><div id="stage"></div><div id="medal"></div></div>

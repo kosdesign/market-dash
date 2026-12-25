@@ -18,7 +18,7 @@ function pose(p){return {x:p.x,z:p.z,yaw:p.yaw}}
 function preview(r,p,input,steps,out){
   // Do not steer through a just-confirmed impact or preview an unconfirmed dash.
   if(p.hit||p.bump>=14||p.frozen||p.stun||p.out)return
-  const scratch={pads:r.pads,events:[]}
+  const scratch={pads:r.pads,moonberry:r.moonberry,vendor:r.vendor,events:[]}
   const next={...p}
   for(let i=0;i<steps;i++){
     const before=pose(next)
@@ -96,7 +96,7 @@ export function cartMotion(){
           out.z+=p.vz*ahead
         }
       }
-      confine(out)
+      confine(out,r)
     }
     return display
   }

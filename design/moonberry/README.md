@@ -57,7 +57,7 @@ Run `npm run build` and `npm start` in the game directory. Open [Moonberry Night
 
 Choose a shopper and start the one-minute sprint or four-minute race. Move with WASD, the arrow keys or a drag. Use Space or Dash to burst forward. Collect items marked by yellow rings and stop on any green PAY pad for one second. Each delivery scores 10 per item. Finishing the list adds 20. The first list includes mango sticky rice, bubble tea and a star waffle.
 
-The cyan arrows on the east side grant 1.35 seconds of speed. A warning marks the upper crossing two seconds before a food cart appears. The cart alternates directions every twelve seconds. It bumps unprotected shoppers without taking their items. Friends and Naka Lite sessions still run in Applebell.
+The cyan arrows on the east side grant 1.35 seconds of speed. A warning marks the upper crossing two seconds before a food cart appears. The cart alternates directions every twelve seconds. It bumps unprotected shoppers without taking their items. Friends and Naka Lite support [market voting](../../README.md#multiplayer-market-vote) for 2–6 players.
 
 ### Export the festival again
 

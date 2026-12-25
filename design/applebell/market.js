@@ -24,8 +24,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { GOODS as originalGoods } from '../../shared/game.ts'
 import { createRace, tick, ranking, HZ, PARK, SECONDS, needs } from './race.js'
 
-const night=document.body.dataset.market==='moonberry'
-const GOODS=night?products:originalGoods
+const homeNight=document.body.dataset.market==='moonberry'
+let night=homeNight
+const GOODS=[...(night?products:originalGoods)]
 const $ = s => document.querySelector(s)
 const view = $('#world'), dash = $('#dash')
 async function load(data) {
@@ -35,11 +36,11 @@ async function load(data) {
 }
 const clamp = T.MathUtils.clamp
 async function openShop() {
-  const [{scene, animations:marketClips}, mochi, pip, boba, miso, powerGLB, impactGLB, taro, sunny] = await Promise.all(models.map(load))
+  const [dayMarket, mochi, pip, boba, miso, powerGLB, impactGLB, taro, sunny, nightMarket] = await Promise.all(models.map(load))
   models.length=0
   const film=cameraFeel(view,$('#hud'),$('#cameraMotion'),matchMedia('(prefers-reduced-motion: reduce)'))
   const renderer = new T.WebGLRenderer({alpha:true, antialias:true})
-  renderer.localClippingEnabled=night
+  const scene=new T.Scene()
   const budget=pixelBudget()
   // Portrait renders have their own fixed size, independent of screen DPR.
   renderer.toneMapping = T.NeutralToneMapping
@@ -56,36 +57,7 @@ async function openShop() {
   observer.observe(view)
   observer.observe($('#stage'))
   // Same 36 mm sensor, 56.7 mm lens and 16:9 gate as the Blender render.
-  const camera = new T.PerspectiveCamera(2*Math.atan(20.25/(night?100.6:113.4))*180/Math.PI,16/9,.1,100)
-  const angle = 38.1*Math.PI/180
-  camera.position.set(14,52.5*Math.sin(angle),11.35+52.5*Math.cos(angle))
-  camera.lookAt(14,0,11.35)
-  if(night){
-    camera.position.set(14,24.95,46.73)
-    camera.lookAt(14,1.51,10.73)
-  }
-  camera.updateMatrixWorld()
-  const goods=[], pads=[]
-  let scale
-  const festival=night?moonMarket(scene,goods,pads):null
-  if(!night)scene.traverse(o=>{
-    if (!o.isMesh) return
-    if(o.name.startsWith('Bunny_till')){
-      // The color pass is baked into the hall. Keep the cashier in the depth buffer.
-      o.material=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide})
-      o.renderOrder=-10
-      return
-    }
-    if (o.name.startsWith('Checkout')) {
-      pads.push(o.position)
-      o.visible=false // The pads are already in the static pass.
-    } else if (o.name.startsWith('Pickup')) {
-      goods.push({obj:o,type:o.userData.sku})
-    } else if (o.name.startsWith('Apple')) scale=o
-    o.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.62,side:T.DoubleSide})
-  })
-  if (!night && (!scale || goods.length!==12 || pads.length!==3)) throw Error('Unexpected Applebell scene')
-  const motion=marketMotion(scene,marketClips,goods,scale,festival)
+  const camera = new T.PerspectiveCamera(20,16/9,.1,100)
   const key=new T.DirectionalLight(0xfff3de,1.99), fill=new T.DirectionalLight(0xfff8fc,1.21)
   key.position.set(-4,7,3);fill.position.set(3,4,-3)
   scene.add(key,fill,new T.HemisphereLight(0xfffdf6,0xffdec8,1.82))
@@ -102,8 +74,6 @@ async function openShop() {
     o.scale.set(w,d,1)
     o.rotation.x=-Math.PI/2;o.position.set(x,y,z);parent.add(o)
   }
-  if(!night)shadow(scene,14.26,10.87,7.62,7.44,.251)
-  for(const {obj} of goods)shadow(obj,.11,.07,1.95,1.77,-.003)
   const tagPoint=new T.Vector3()
   function project(el,x,y,z) {
     tagPoint.set(x,y,z).project(camera)
@@ -140,16 +110,72 @@ async function openShop() {
     studio.remove(obj)
     return src
   }
-  const templates=GOODS.map((_,i)=>{
-    const copy=goods.find(g=>g.type===i).item.clone()
-    copy.position.set(0,0,0)
-    copy.scale.setScalar(1)
-    copy.name='Groceries'
-    return copy
-  })
-  const icons=templates.map((mesh,i)=>icon(mesh,night ? .78:[.69,.86,.74,.79,.68,.71][i],night?0:i===1?.17:.04))
-  const stock=goods.map(g=>({type:g.type,x:g.obj.position.x,z:g.obj.position.z}))
-  const targets=goods.map(g=>ring(g.obj,1.04,.089,0xfff369,.063))
+  function prepareMarket({scene,animations:marketClips},night){
+    const goods=[], pads=[]
+    let scale
+    const festival=night?moonMarket(scene,goods,pads):null
+    if(!night)scene.traverse(o=>{
+      if (!o.isMesh) return
+      if(o.name.startsWith('Bunny_till')){
+        // The color pass is baked into the hall. Keep the cashier in the depth buffer.
+        o.material=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide})
+        o.renderOrder=-10
+        return
+      }
+      if (o.name.startsWith('Checkout')) {
+        pads.push(o.position)
+        o.visible=false // The pads are already in the static pass.
+      } else if (o.name.startsWith('Pickup')) {
+        goods.push({obj:o,type:o.userData.sku})
+      } else if (o.name.startsWith('Apple')) scale=o
+      o.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.62,side:T.DoubleSide})
+    })
+    if (!night && (!scale || goods.length!==12 || pads.length!==3)) throw Error('Unexpected Applebell scene')
+    const motion=marketMotion(scene,marketClips,goods,scale,festival)
+    if(!night)shadow(scene,14.26,10.87,7.62,7.44,.251)
+    for(const {obj} of goods)shadow(obj,.11,.07,1.95,1.77,-.003)
+    const templates=GOODS.map((_,i)=>{
+      const copy=goods.find(g=>g.type===i).item.clone()
+      copy.position.set(0,0,0)
+      copy.scale.setScalar(1)
+      copy.name='Groceries'
+      return copy
+    })
+    const icons=templates.map((mesh,i)=>icon(mesh,night ? .78:[.69,.86,.74,.79,.68,.71][i],night?0:i===1?.17:.04))
+    const stock=goods.map(g=>({type:g.type,x:g.obj.position.x,z:g.obj.position.z}))
+    const targets=goods.map(g=>ring(g.obj,1.04,.089,0xfff369,.063))
+
+    return {scene,goods,pads,motion,templates,icons,stock,targets}
+  }
+  // Keep the renderer, rigs, HUD and live socket while switching the market.
+  const day=prepareMarket(dayMarket,false),festival=prepareMarket(nightMarket,true)
+  const templates=[],icons=[]
+  let current,goods,pads,motion,stock,targets
+  function selectMarket(value){
+    const next=value?festival:day
+    if(current===next)return
+    current?.scene.removeFromParent()
+    current=next
+    scene.add(next.scene)
+    night=value
+    document.body.dataset.market=night?'moonberry':'applebell'
+    renderer.localClippingEnabled=night
+    GOODS.splice(0,GOODS.length,...(night?products:originalGoods))
+    templates.splice(0,templates.length,...next.templates)
+    icons.splice(0,icons.length,...next.icons)
+    ;({goods,pads,motion,stock,targets}=next)
+    camera.fov=2*Math.atan(20.25/(night?100.6:113.4))*180/Math.PI
+    camera.updateProjectionMatrix()
+    const angle = 38.1*Math.PI/180
+    camera.position.set(14,52.5*Math.sin(angle),11.35+52.5*Math.cos(angle))
+    camera.lookAt(14,0,11.35)
+    if(night){
+      camera.position.set(14,24.95,46.73)
+      camera.lookAt(14,1.51,10.73)
+    }
+    camera.updateMatrixWorld()
+  }
+  selectMarket(homeNight)
 
   function shopper({scene:model,animations},name,color,offset) {
     const anchor=new T.Group()
@@ -243,7 +269,7 @@ async function openShop() {
     shopper(taro,'Taro','#7d39b3',1.1),shopper(sunny,'Sunny','#a76500',.4)
   ]
   const pool=cast.slice()
-  const audio=setupAudio(soundFiles,pool)
+  const audio=setupAudio(soundFiles,pool,night)
   pool.forEach((c,i)=>c.rigIndex=i)
   const powers=powerView({glb:powerGLB,impactGLB,film,templates,scene,cast,view,icon,shadow,project,show,studio})
   const hud=raceHud({cast,icons,powers,film,screenPoint,products:GOODS})
@@ -372,6 +398,8 @@ async function openShop() {
   let network,soloPick=0,liveMenu=false
   const chat=social(cast,id=>network.chat(id))
   function reset(menu,testing=false,match=null){
+    selectMarket(match?!!match.moonberry:homeNight)
+    audio.setMarket(night)
     chat.reset(!!match && network.social)
     $('#hud').classList.toggle('multiplayer',!!match)
     $('#vote').hidden=true
@@ -855,7 +883,7 @@ async function openShop() {
     $('#labBtn').hidden=true
     for(const btn of lengths)btn.setAttribute('aria-pressed',String(+btn.dataset.sec===seconds))
   }
-  network=night?{playing:false,open:false,input:()=>false}:multiplayer({pool,
+  network=multiplayer({pool,
     signal:msg=>chat.receive(msg,race),
     preview(players,seat){
       shop??=storefront(studio,pool,scene)
@@ -866,7 +894,7 @@ async function openShop() {
     back(){entering=false;shop?.leave();selected=soloPick;reset(true)},
     begin(state,seat,left){
       selected=state.players.findIndex(p=>p.seat===seat)
-      const match=networkRace(state.players,state.duration/HZ,state.seed)
+      const match=networkRace(state.players,state.duration/HZ,state.seed,state.stage)
       match.human=selected
       reset(false,false,match)
       reconcile(state)

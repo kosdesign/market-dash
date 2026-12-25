@@ -21,7 +21,7 @@ export function multiplayer({pool,preview,signal,preferences,begin,back,count,fr
   function votes(seats,total){
     voted=seats.includes(seat)
     vote.hidden=false
-    vote.textContent=total<2?'No opponents left in the room':seats.length+' / '+total+' ready · Same carts and time'
+    vote.textContent=total<2?'No opponents left in the room':seats.length+' / '+total+' ready · Same market, carts and time'
     $('#primary').textContent=voted?'Cancel vote':'Rematch'
     $('#primary').disabled=total<2
   }
@@ -117,6 +117,8 @@ export function multiplayer({pool,preview,signal,preferences,begin,back,count,fr
     $('#choices').append(btn)
     return btn
   })
+  const markets=document.querySelectorAll('[data-stage]')
+  for(const b of markets)b.onclick=()=>tell({type:'vote-stage',stage:b.dataset.stage})
   function lobby(msg){
     screen(platform?'Naka Lite party':'Friends room',party)
     const host=msg.host===seat&&!platform
@@ -140,7 +142,7 @@ export function multiplayer({pool,preview,signal,preferences,begin,back,count,fr
       const player=players.find(p=>p.avatar===i)
       const me=!!player && player===current
       const captain=player && !platform && player.seat===msg.host
-      const ready=player && (platform||player.ready)
+      const ready=player && (platform?player.stageVote!==null:player.ready)
       const tag=document.createElement('div')
       tag.style.setProperty('--tone',pool[i].color)
       if(player){
@@ -156,7 +158,7 @@ export function multiplayer({pool,preview,signal,preferences,begin,back,count,fr
         const name=document.createElement('b')
         name.textContent=player.name
         const role=document.createElement('small')
-        role.textContent=(me?'You · ':'')+(!player.online?'Offline':captain?'Host':ready?'✓ Ready':supportsReady?'Not ready':'Online')
+        role.textContent=(me?'You · ':'')+(!player.online?'Offline':captain?'Host':ready?'✓ Ready':platform?'Voting…':supportsReady?'Not ready':'Online')
         tag.append(name,role)
         tag.classList.toggle('me',me)
         tag.classList.toggle('captain',!!captain)
@@ -169,6 +171,15 @@ export function multiplayer({pool,preview,signal,preferences,begin,back,count,fr
     })
     const online=players.filter(p=>p.online)
     const total=online.length
+    $('#stageVote').hidden=waiting || !current || !('stageVote' in current)
+    for(const b of markets){
+      const stage=b.dataset.stage
+      b.setAttribute('aria-pressed',String(current?.stageVote===stage))
+      b.querySelector('b').textContent=online.filter(p=>p.stageVote===stage).length
+    }
+    const votes=online.filter(p=>p.stageVote).length
+    $('#stageHint').textContent=(current?.stageVote?'Vote recorded':'Vote for a market')+'  ·  '+votes+'/'+total+
+      (votes?' voted  ·  Ties are random':' voted  ·  Default is Applebell')
     const pending=supportsReady?online.filter(p=>p.seat!==msg.host&&!p.ready).length:0
     $('#hostTools').hidden=!host
     $('#hostStart').disabled=total<2||pending>0
@@ -180,11 +191,11 @@ export function multiplayer({pool,preview,signal,preferences,begin,back,count,fr
     for(const b of document.querySelectorAll('[data-time]'))b.setAttribute('aria-pressed',String(+b.dataset.time===msg.seconds))
     if(!platform)return status(total<2?'Invite a friend to race!':total+'/6 online  ·  '+msg.seconds/60+' min  ·  '+
       (pending?pending+' not ready':host?'Everyone is ready!':'Waiting for host'))
-    const unpicked=players.filter(p=>p.avatar===undefined)
+    const unpicked=players.filter(p=>p.avatar===undefined || p.stageVote===null)
     $('#choosing').textContent=unpicked.map(p=>p.name+(p.online?'':' (offline)')).join(' · ')
     $('#choosing').hidden=!unpicked.length
     const end=Date.now()+msg.remaining
-    const refresh=()=>status((waiting?'Waiting for your party': 'Pick a shopper to start')+
+    const refresh=()=>status((waiting?'Waiting for your party': 'Pick a shopper and vote')+
       '  ·  '+Math.max(0,Math.ceil((end-Date.now())/1000))+'s')
     refresh()
     deadline=setInterval(refresh,250)

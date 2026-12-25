@@ -14,9 +14,15 @@ npm start
 
 Open [Applebell Market](http://localhost:5182/). For LAN play, open the host's LAN address before copying an invite. The Node server handles rooms at `/ws` and health checks at `/healthz`. The routes `/`, `/index.html` and `/applebell.html` all serve the same 3D game.
 
-Choose [Moonberry Night Market](http://localhost:5182/moonberry.html) for a Solo race against three bots. The market switch on either menu opens the other stage. See the [Moonberry guide](design/moonberry/README.md) for its boost strip, food cart and Blender export.
+Choose [Moonberry Night Market](http://localhost:5182/moonberry.html) for Solo or Friends. The market switch on either menu opens the other stage. See the [Moonberry guide](design/moonberry/README.md) for its boost strip, food cart and Blender export.
 
 For offline Solo play, open `output/applebell/Applebell.html` or `output/applebell/Moonberry.html` after building.
+
+## Multiplayer market vote
+
+Open **Friends** from either market, create a room and share the invite. Each of the 2–6 players can pick a shopper and vote for Applebell Market or Moonberry Night Market. Click the other market to change your vote. Guests press **Ready!** and the host starts the race. A rematch keeps the winning market.
+
+Naka Lite uses the same vote during its 25-second shopper selection. The race starts early when everyone has joined, picked and voted. At the deadline, missing votes count as abstentions. The server counts one vote per connected player, breaks a tied vote randomly and defaults to Applebell if nobody votes. Rejoining players receive the same market and race state.
 
 ## Verify changes
 

@@ -19,9 +19,8 @@ export function voiceLayers(id,mood){
   ]
 }
 
-export function mixer(files,prefs){
-  const night=!!files.NightMarket
-  const main=night?'LanternRun':'Applebell'
+export function mixer(files,prefs,night=false){
+  let ambience,main=night?'LanternRun':'Applebell'
   let ctx,loading,ready=false,paused=false,theme,duck,output
   const voices=new Set()
   let pending=[]
@@ -66,7 +65,7 @@ export function mixer(files,prefs){
     })).then(()=>{
       ready=true
       music(main)
-      if(night)start('NightMarket','ambience',.36,0,1,0,true)
+      if(night)ambience=start('NightMarket','ambience',.36,0,1,0,true)
       for(const fn of pending)fn()
       pending=[]
     }).catch(()=>{
@@ -172,5 +171,14 @@ export function mixer(files,prefs){
     }
     pause(false)
   }
-  return {play,voice:call,loop,volume,unlock,pause,reset,end,rush:()=>music(night?'StarSprint':'FinalDash')}
+  function setMarket(value){
+    if(night===value)return
+    night=value
+    main=night?'LanternRun':'Applebell'
+    if(!ready)return
+    stop(ambience,.25)
+    ambience=night?start('NightMarket','ambience',.36,0,1,0,true):null
+    music(main)
+  }
+  return {setMarket,play,voice:call,loop,volume,unlock,pause,reset,end,rush:()=>music(night?'StarSprint':'FinalDash')}
 }

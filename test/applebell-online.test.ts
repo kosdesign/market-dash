@@ -90,10 +90,10 @@ test('3 seconds of countdown, then exactly 60 seconds of server time, with no ex
   assert.equal(race.tick,3600)
 })
 
-for(const count of [2,3,4,5,6])test('Applebell input replay and reconnect with '+count+' seats',()=>{
+for(const stage of ['applebell','moonberry'])for(const count of [2,3,4,5,6])test(stage+' input replay and reconnect with '+count+' seats',()=>{
   const {players}=makeRoom(count)
   const roster=players.map(p=>({name:p.name,seat:p.seat,avatar:p.seat}))
-  const server=networkRace(roster,60,126),client=networkRace(roster,60,0)
+  const server=networkRace(roster,60,126,stage),client=networkRace(roster,60,0,stage)
   client.human=count-1
   restore(client,JSON.parse(JSON.stringify(server)))
   while(!server.finished){
@@ -220,4 +220,51 @@ test('podium uses the current race lineup, shares ranks and omits forfeits',asyn
   assert.equal(slots[0].x,0)
   const tied=placements(cast.map((_,id)=>({p:{id},rank:1})),cast)
   assert.equal(new Set(tied.map(s=>s.x)).size,6)
+})
+
+test('Naka waits for six picks and votes, then locks the selected market',()=>{
+  const {game,room,players}=makeRoom(6)
+  room.platform={sessionId:'markets',phase:'waiting',deadline:Date.now()+30000}
+  const vote=(i:number,stage:string)=>game.action(room,players[i],{type:'vote-stage',stage})
+  vote(5,'applebell')
+  assert(!game.stageVotes.has(players[5]))
+  game.setup(room,Date.now())
+  for(const [i,p] of players.entries())game.action(room,p,{type:'pick-character',character:i})
+  vote(0,'applebell')
+  vote(0,'moonberry')
+  vote(0,'invalid')
+  for(let i=1;i<5;i++)vote(i,i<4?'moonberry':'applebell')
+  assert.equal(room.phase,'lobby')
+  vote(5,'applebell')
+  assert.equal(room.phase,'playing')
+  vote(0,'applebell')
+  assert.equal(game.stageVotes.get(players[0]),'moonberry')
+  assert.equal(game.race!.stage,'moonberry')
+  assert.equal(game.race!.goods.length,18)
+  assert.equal(game.race!.players.length,6)
+})
+
+test('only connected votes count at the deadline and late changes are ignored',()=>{
+  const {game,room,players}=makeRoom(4)
+  room.platform={sessionId:'late',phase:'selecting',deadline:Date.now()+25000}
+  assert.equal(game.chooseStage(players),'applebell')
+  for(const [i,p] of players.entries())if(i<3)game.action(room,p,{type:'vote-stage',stage:i?'applebell':'moonberry'})
+  players[1].socket=players[2].socket=undefined
+  room.platform.deadline=Date.now()-1
+  game.action(room,players[0],{type:'vote-stage',stage:'applebell'})
+  game.setup(room,Date.now())
+  assert.equal(game.race!.stage,'moonberry')
+})
+
+test('a tied Friends vote resolves once and survives a rematch',()=>{
+  const {game,room,players}=makeRoom(2)
+  game.action(room,players[0],{type:'vote-stage',stage:'applebell'})
+  game.action(room,players[1],{type:'vote-stage',stage:'moonberry'})
+  game.start(room,Date.now())
+  const stage=game.race!.stage
+  assert(['moonberry','applebell'].includes(stage))
+  room.phase='finished'
+  for(const p of players)game.action(room,p,{type:'rematch',yes:true})
+  assert.equal(room.phase,'playing')
+  assert.equal(game.race!.stage,stage)
 })
