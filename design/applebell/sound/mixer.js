@@ -20,6 +20,8 @@ export function voiceLayers(id,mood){
 }
 
 export function mixer(files,prefs){
+  const night=!!files.NightMarket
+  const main=night?'LanternRun':'Applebell'
   let ctx,loading,ready=false,paused=false,theme,duck,output
   const voices=new Set()
   let pending=[]
@@ -54,7 +56,7 @@ export function mixer(files,prefs){
     limit.knee.value=9
     limit.connect(ctx.destination)
     output=gain(limit,1)
-    for(const name of ['music','effects','voices'])channels[name]=gain(output,0)
+    for(const name of ['music','ambience','effects','voices'])channels[name]=gain(output,0)
     duck=gain(channels.music,1)
     volume()
     pause(paused)
@@ -63,7 +65,8 @@ export function mixer(files,prefs){
       buffers[name]=await ctx.decodeAudioData(bytes.buffer)
     })).then(()=>{
       ready=true
-      music('Applebell')
+      music(main)
+      if(night)start('NightMarket','ambience',.36,0,1,0,true)
       for(const fn of pending)fn()
       pending=[]
     }).catch(()=>{
@@ -83,8 +86,9 @@ export function mixer(files,prefs){
   function start(name,bus,volume,pan,rate,delay,loop=false){
     const song=bus==='music'
     const src=ctx.createBufferSource()
-    src.buffer=song?buffers[name]:buffers.Calls
-    const [offset,len,speed]=song?[0,src.buffer.duration,1]:cues[name]
+    const track=song||bus==='ambience'
+    src.buffer=track?buffers[name]:buffers.Calls
+    const [offset,len,speed]=track?[0,src.buffer.duration,1]:cues[name]
     src.playbackRate.value=rate*speed
     const level=gain(song?duck:channels[bus],volume)
     const stereo=ctx.createStereoPanner()
@@ -92,7 +96,7 @@ export function mixer(files,prefs){
     src.connect(stereo).connect(level)
     const node={src,level,stereo}
     const at=ctx.currentTime+delay
-    if(!song)active.add(node)
+    if(!track)active.add(node)
     src.onended=()=>{
       active.delete(node)
       src.disconnect()
@@ -136,10 +140,10 @@ export function mixer(files,prefs){
   }
   function music(name){
     if(!ready || theme?.name===name)return
-    stop(theme,.21)
-    theme=start(name,'music',0,0,1,0,name==='Applebell')
+    stop(theme,night ? .48 : .21)
+    theme=start(name,'music',0,0,1,0,name===main)
     theme.name=name
-    adjust(theme.level.gain,.72,.07)
+    adjust(theme.level.gain,.72,night ? .125 : .07)
   }
   function loop(name,volume,rate,pan){
     if(!ready)return
@@ -148,7 +152,7 @@ export function mixer(files,prefs){
       delete loops[name]
       return
     }
-    const node=loops[name] ||= start(name,'effects',0,pan,rate,0,true)
+    const node=loops[name] ||= start(name==='rollVendor'?'roll':name,'effects',0,pan,rate,0,true)
     adjust(node.level.gain,volume,.064)
     adjust(node.src.playbackRate,rate,.064)
     adjust(node.stereo.pan,pan,.064)
@@ -164,9 +168,9 @@ export function mixer(files,prefs){
     if(ready){
       duck.gain.cancelScheduledValues(ctx.currentTime)
       adjust(duck.gain,1)
-      music('Applebell')
+      music(main)
     }
     pause(false)
   }
-  return {play,voice:call,loop,volume,unlock,pause,reset,end,rush:()=>music('FinalDash')}
+  return {play,voice:call,loop,volume,unlock,pause,reset,end,rush:()=>music(night?'StarSprint':'FinalDash')}
 }

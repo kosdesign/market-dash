@@ -169,13 +169,14 @@ td div{display:flex;align-items:center;gap:.44cqw}
 #mute[aria-pressed=true]{background:#00654f;color:white}
 #pauseSound{margin:.6cqw auto}
 /* ROOM_STYLES */
-#marketChoice{pointer-events:auto;position:absolute;left:1.5%;top:12%;display:flex;align-items:center;gap:.55cqw;text-decoration:none;background:#43226d;color:#fff3d0;border:.16cqw solid #ffd983;box-shadow:0 .29cqw #241745;border-radius:1.4cqw;padding:.58cqw .94cqw;font-size:1.3cqw}
+#marketChoice{pointer-events:auto;position:absolute;left:1.5%;top:21%;display:flex;align-items:center;gap:.55cqw;text-decoration:none;background:#43226d;color:#fff3d0;border:.16cqw solid #ffd983;box-shadow:0 .29cqw #241745;border-radius:1.4cqw;padding:.58cqw .94cqw;font-size:1.3cqw}
 #marketChoice b{color:#ffdd60;font-size:1.75cqw}
 #marketChoice:hover{filter:brightness(1.18)}
 body[data-market=moonberry]{background:radial-gradient(ellipse,#49347b,#140f30)}
 body[data-market=moonberry] #intro{background:#43226d}
 body[data-market=moonberry] #lobby{background:linear-gradient(#21103e66,transparent 38%,transparent 60%,#15092ada)}
-body[data-market=moonberry] #marketChoice{background:#056250}
+body[data-market=moonberry] #marketChoice{background:#056250;top:12%}
+body[data-market=moonberry] #soundOpen{left:auto;right:1.5%}
 </style>
 <body data-market="MARKET_ID">
 <main>
@@ -256,6 +257,7 @@ body[data-market=moonberry] #marketChoice{background:#056250}
     <button id="audioClose" aria-label="Close">×</button>
     <h2 id="soundTitle">Sound check</h2>
     <label>Music<input type="range" name="music" min="0" max="100"><output></output></label>
+    <label hidden>Ambience<input type="range" name="ambience" min="0" max="100"><output></output></label>
     <label>Effects<input type="range" name="effects" min="0" max="100"><output></output></label>
     <label>Voices<input type="range" name="voices" min="0" max="100"><output></output></label>
     <div id="samples">

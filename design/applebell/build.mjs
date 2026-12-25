@@ -38,8 +38,12 @@ const license = readFileSync(local('../../node_modules/three/LICENSE'),'utf8')
 const models = [pack(glb), asset('../mochi-mint/animated/Mochi.glb'),
   asset('../friends/Pip.glb'), asset('../friends/Boba.glb'), asset('../friends/Miso.glb'), asset('powers/Powers.glb'), asset('impact/Impact.glb'),
   asset('../friends/Taro.glb'), asset('../friends/Sunny.glb')]
-const sound = Object.fromEntries(['Applebell','FinalDash','Calls'].map(name =>
-  [name, readFileSync(local('sound/'+name+'.mp3')).toString('base64')]))
+function soundtrack(night){
+  const music=night?['LanternRun','StarSprint','NightMarket']:['Applebell','FinalDash']
+  const folder=night?'../moonberry/sound/':'sound/'
+  const read=path=>readFileSync(local(path+'.mp3')).toString('base64')
+  return {Calls:read('sound/Calls'),...Object.fromEntries(music.map(name=>[name,read(folder+name)]))}
+}
 const script = result[0].output[0].code.replaceAll('</script>', '<\\/script>')
 const festivalDir='../moonberry/baked/'
 if(process.argv.includes('--festival')){
@@ -54,7 +58,7 @@ for(const night of [false,true]){
     .replace('Applebell Market',night?'Moonberry Night Market':'Applebell Market')
     .replace('SWITCH_ICON',night?'☀':'☾').replace('SWITCH_NAME',night?'Applebell Market':'Moonberry Night Market')
     .replace('HALL_IMAGE',(night?readFileSync(local(festivalDir+'Plaza.webp')):hall).toString('base64')) + '\n<!-- ' + license + fontLicense + ' -->\n<script>const models=' +
-    JSON.stringify(models) + ', soundFiles=' + JSON.stringify(sound) + ';' + script + '</script>'
+    JSON.stringify(models) + ', soundFiles=' + JSON.stringify(soundtrack(night)) + ';' + script + '</script>'
   mkdirSync(local(out),{recursive:true})
   writeFileSync(local(out+name+'.html'),html)
   if(process.argv.includes('--web')){

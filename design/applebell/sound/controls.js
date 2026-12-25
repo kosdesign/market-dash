@@ -4,10 +4,10 @@ import { director } from './director.js'
 const $=s=>document.querySelector(s)
 const storage='applebell-audio-v1'
 export function setupAudio(files,cast){
-  const prefs={music:55,effects:85,voices:87,muted:false}
+  const prefs={music:55,ambience:43,effects:85,voices:87,muted:false}
   try{
     const saved=JSON.parse(localStorage.getItem(storage))
-    for(const key of ['music','effects','voices']){
+    for(const key of ['music','ambience','effects','voices']){
       if(Number.isFinite(saved?.[key]))prefs[key]=Math.min(100,Math.max(0,saved[key]))
     }
     prefs.muted=saved?.muted===true
@@ -15,6 +15,7 @@ export function setupAudio(files,cast){
   const mix=mixer(files,prefs)
   const game=director(mix)
   const panel=$('#audioPanel'),muteBtn=$('#mute'),openBtn=$('#soundOpen')
+  panel.querySelector('[name=ambience]').parentElement.hidden=!files.NightMarket
   const controls=[...panel.querySelectorAll('input')]
   function update(save=true){
     mix.volume()

@@ -69,3 +69,9 @@ node ../applebell/build.mjs --festival --web
 ```
 
 The still pass contains fixed scenery and lighting. The WebGL pass uses Blender meshes for the six foods, signs, clerks, moon, berry, wheel and lanterns. The browser animates them and draws the traffic cart, boost, steam and particle effects. Blender coordinates map to game coordinates as (14 + x, 0.25 + height, 10.73 − y).
+
+## Phase 7.5 · Night market sound
+
+Click Sound to hear the mix and adjust Music, Ambience, Effects and Voices. M toggles mute. The original instrumental Lantern Run loops during normal play. Star Sprint takes over for the last 16 seconds of either race length. Night Market keeps playing independently under both tracks. The cart rings twice on its approach side, then its wheels pan with its position. The express strip uses a pitched zip and dash from the shared effects bank.
+
+The three MP3 files are bundled only in the Moonberry page. The original recordings were created with Sound. The optional sound/pack.py script expects private stereo WAV sources in output/moonberry/sources and uses FFmpeg for leveling and encoding. Ordinary builds use the checked-in files.

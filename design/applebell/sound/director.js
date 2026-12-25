@@ -4,11 +4,13 @@ import { HZ } from '../race.js'
 // One batch per physics tick. Group arena-wide effects before mixing so that
 // a single zap hitting three carts doesn't play three thunderclaps.
 export function director(mix){
+  let warnedPass=-1
   let next={},previousVoice=-1,streak=0,lastPickup=-Infinity
   const pan=p=>p?Math.max(-.77,Math.min(.77,(p.x-14)/16)):0
 
   function reset(mode){
     next={}
+    warnedPass=-1
     previousVoice=-1
     lastPickup=-Infinity
     mix.reset()
@@ -54,6 +56,10 @@ export function director(mix){
           cue('bell',p,.72,1,.12)
           if(e.complete)cue('reward',p,.54,1,.26)
           say(p,'happy',.29,1)
+          break
+        case 'express':
+          cue('zip',p,.54,1.14)
+          cue('dash',p,.43,1.43,.045)
           break
         case 'dash':cue('dash',p,.73,1.19);break
         case 'wall':if(e.hard)cue('bump',p,.54,1.14);break
@@ -111,7 +117,14 @@ export function director(mix){
   }
   function tick(r){
     const p=r.players[r.human],left=r.duration-r.tick
-    if(left===10*HZ)mix.rush()
+    if(left===(r.moonberry?16:10)*HZ)mix.rush()
+    const cart=r.vendor
+    if(cart?.warning && warnedPass!==cart.pass){
+      warnedPass=cart.pass
+      const side=-cart.direction*.52
+      mix.play('bell',.42,side,1.32)
+      mix.play('bell',.34,side,1.56,.19)
+    }
     if(left>0 && left<=3*HZ && left%HZ===0)mix.play('tick',.73,0,1)
     for(const o of r.powers){
       const time=o.end-r.tick
@@ -131,6 +144,11 @@ export function director(mix){
   function motion(r){
     const p=r.players[r.human],speed=Math.min(1,Math.hypot(p.vx,p.vz)/7)
     mix.loop('roll',speed>.055?.21*speed:0,.69+speed*.86,pan(p))
+    if(r.vendor){
+      const v=r.vendor
+      const near=1/(1+Math.hypot(v.x-p.x,v.z-p.z)*.21)
+      mix.loop('rollVendor',v.active ? .26*near : 0,.87,pan(v))
+    }
     const c=r.chickens.find(c=>c.target===p.id)||r.chickens[0]
     const d=c?Math.hypot(c.x-p.x,c.z-p.z):Infinity
     mix.loop('feet',c ? .41/(1+d*.16) : 0,d<3?1.53:1.13,pan(c))
