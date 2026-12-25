@@ -16,3 +16,6 @@ data/
 # Local browser captures
 /.playwright-cli/
 /output/playwright/
+
+# Moonberry Blender export intermediates
+/output/moonberry/

@@ -1,3 +1,5 @@
+import {moonMarket} from '../moonberry/view.js'
+import {products} from '../moonberry/rules.js'
 import { pixelBudget } from './online/performance.js'
 import { podium } from './online/podium.js'
 import { social } from './online/social.js'
@@ -19,9 +21,11 @@ import { showRoom } from './reactions/show.js'
 import { powerView } from './powers/view.js'
 import { marketMotion } from './motion.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { GOODS } from '../../shared/game.ts'
+import { GOODS as originalGoods } from '../../shared/game.ts'
 import { createRace, tick, ranking, HZ, PARK, SECONDS, needs } from './race.js'
 
+const night=document.body.dataset.market==='moonberry'
+const GOODS=night?products:originalGoods
 const $ = s => document.querySelector(s)
 const view = $('#world'), dash = $('#dash')
 async function load(data) {
@@ -35,6 +39,7 @@ async function openShop() {
   models.length=0
   const film=cameraFeel(view,$('#hud'),$('#cameraMotion'),matchMedia('(prefers-reduced-motion: reduce)'))
   const renderer = new T.WebGLRenderer({alpha:true, antialias:true})
+  renderer.localClippingEnabled=night
   const budget=pixelBudget()
   // Portrait renders have their own fixed size, independent of screen DPR.
   renderer.toneMapping = T.NeutralToneMapping
@@ -51,14 +56,19 @@ async function openShop() {
   observer.observe(view)
   observer.observe($('#stage'))
   // Same 36 mm sensor, 56.7 mm lens and 16:9 gate as the Blender render.
-  const camera = new T.PerspectiveCamera(2*Math.atan(20.25/113.4)*180/Math.PI,16/9,.1,100)
+  const camera = new T.PerspectiveCamera(2*Math.atan(20.25/(night?100.6:113.4))*180/Math.PI,16/9,.1,100)
   const angle = 38.1*Math.PI/180
   camera.position.set(14,52.5*Math.sin(angle),11.35+52.5*Math.cos(angle))
   camera.lookAt(14,0,11.35)
+  if(night){
+    camera.position.set(14,24.95,46.73)
+    camera.lookAt(14,1.51,10.73)
+  }
   camera.updateMatrixWorld()
   const goods=[], pads=[]
   let scale
-  scene.traverse(o=>{
+  const festival=night?moonMarket(scene,goods,pads):null
+  if(!night)scene.traverse(o=>{
     if (!o.isMesh) return
     if(o.name.startsWith('Bunny_till')){
       // The color pass is baked into the hall. Keep the cashier in the depth buffer.
@@ -74,8 +84,8 @@ async function openShop() {
     } else if (o.name.startsWith('Apple')) scale=o
     o.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.62,side:T.DoubleSide})
   })
-  if (!scale || goods.length!==12 || pads.length!==3) throw Error('Unexpected Applebell scene')
-  const motion=marketMotion(scene,marketClips,goods,scale)
+  if (!night && (!scale || goods.length!==12 || pads.length!==3)) throw Error('Unexpected Applebell scene')
+  const motion=marketMotion(scene,marketClips,goods,scale,festival)
   const key=new T.DirectionalLight(0xfff3de,1.99), fill=new T.DirectionalLight(0xfff8fc,1.21)
   key.position.set(-4,7,3);fill.position.set(3,4,-3)
   scene.add(key,fill,new T.HemisphereLight(0xfffdf6,0xffdec8,1.82))
@@ -92,7 +102,7 @@ async function openShop() {
     o.scale.set(w,d,1)
     o.rotation.x=-Math.PI/2;o.position.set(x,y,z);parent.add(o)
   }
-  shadow(scene,14.26,10.87,7.62,7.44,.251)
+  if(!night)shadow(scene,14.26,10.87,7.62,7.44,.251)
   for(const {obj} of goods)shadow(obj,.11,.07,1.95,1.77,-.003)
   const tagPoint=new T.Vector3()
   function project(el,x,y,z) {
@@ -137,7 +147,7 @@ async function openShop() {
     copy.name='Groceries'
     return copy
   })
-  const icons=templates.map((mesh,i)=>icon(mesh,[.69,.86,.74,.79,.68,.71][i],i===1?.17:.04))
+  const icons=templates.map((mesh,i)=>icon(mesh,night ? .78:[.69,.86,.74,.79,.68,.71][i],night?0:i===1?.17:.04))
   const stock=goods.map(g=>({type:g.type,x:g.obj.position.x,z:g.obj.position.z}))
   const targets=goods.map(g=>ring(g.obj,1.04,.089,0xfff369,.063))
 
@@ -236,7 +246,7 @@ async function openShop() {
   const audio=setupAudio(soundFiles,pool)
   pool.forEach((c,i)=>c.rigIndex=i)
   const powers=powerView({glb:powerGLB,impactGLB,film,templates,scene,cast,view,icon,shadow,project,show,studio})
-  const hud=raceHud({cast,icons,powers,film,screenPoint})
+  const hud=raceHud({cast,icons,powers,film,screenPoint,products:GOODS})
   const room=showRoom(studio,pool,shadow)
   const fx=effects(scene)
   $('#reactionsBtn img').src=cast[3].portraits.Full
@@ -249,7 +259,7 @@ async function openShop() {
   const cues=$('#cue'),dialog=$('#dialog'),tip=$('#tip')
   const toast=$('#toast'),stick=$('#stick'),screen=renderer.domElement
   const keys=new Set()
-  let champions=[], race, mode, selected=0, seconds=SECONDS, countdown=0, accumulator=0
+  let champions=[], race, mode, selected=0, seconds=night?60:SECONDS, countdown=0, accumulator=0
   let pausedFrom,drag,dx=0,dz=0,wantDash=false,noticeEnd=0
   let last=performance.now()
   const spills=new Map(),slots=new Map()
@@ -310,6 +320,7 @@ async function openShop() {
       fx.event(e)
       if(e.p)cast[e.p.id].feel.event(e,race.tick)
       const {p}=e
+      if(e.kind==='express' && p.id===selected)show('Festival Express!',1)
       if(e.kind==='pickup')pickup(p,e.slot,e.source)
       if(e.kind==='wall'){
         cast[p.id].chassis.jolt(p,e.nx,e.nz,e.hard?1:.36)
@@ -393,7 +404,7 @@ async function openShop() {
     $('#scores').classList.toggle('crowded',cast.length>4)
     $('#results').classList.toggle('many',cast.length>4)
     release()
-    race=match||createRace(stock,pads,selected,seconds,Math.random,cast.length)
+    race=match||createRace(stock,pads,selected,seconds,Math.random,cast.length,night)
     if(!match)race.players.forEach((p,i)=>p.avatar=cast[i].rigIndex)
     accumulator=noticeEnd=0
     last=performance.now()
@@ -487,7 +498,7 @@ async function openShop() {
     const rank=list.find(o=>o.p.id===selected).rank
     awards??=podium(studio)
     champions=awards.arrange(list,cast)
-    $('#victory strong').textContent='★  APPLEBELL PODIUM  ★'
+    $('#victory strong').textContent=night?'★  MOONBERRY PODIUM  ★':'★  APPLEBELL PODIUM  ★'
     for(const c of cast)c.label.hidden=true
     $('#victory').hidden=false
     $('#hud').hidden=true
@@ -599,7 +610,7 @@ async function openShop() {
       if(!e.repeat)lab.key(e)
       return
     }
-    if(e.code==='KeyV' && mode==='menu' && guide.hidden && reactions.hidden && !e.repeat){
+    if(!night && e.code==='KeyV' && mode==='menu' && guide.hidden && reactions.hidden && !e.repeat){
       lab.start()
       return
     }
@@ -626,7 +637,7 @@ async function openShop() {
       return
     }
     if(mode==='menu' && /^Digit[1-6]$/.test(e.code))choose(Number(e.code.at(-1))-1)
-    if(e.code==='Enter' && !e.repeat && mode==='menu' && e.target!==$('#friends') && e.target!==$('#soundOpen') && e.target!==$('#labBtn') && e.target!==$('#guideBtn') && e.target!==$('#reactionsBtn')){
+    if(e.code==='Enter' && !e.repeat && mode==='menu' && e.target!==$('#marketChoice') && e.target!==$('#friends') && e.target!==$('#soundOpen') && e.target!==$('#labBtn') && e.target!==$('#guideBtn') && e.target!==$('#reactionsBtn')){
       e.preventDefault()
       reset(false)
       return
@@ -750,7 +761,7 @@ async function openShop() {
         a.z=p.z+p.vz*.074*(1-speed)
         a.vx=p.vx*speed
         a.vz=p.vz*speed
-        confine(a)
+        confine(a,race)
         const turn=1-Math.max(0,1-i/(HZ*.47))**3
         a.yaw=p.yaw*(1-turn)+turn*.12*(14-p.x)/11
         c.chassis.step(a)
@@ -812,7 +823,7 @@ async function openShop() {
       const behind=!menu && local.z<centerZ && local.z>4.8 && Math.abs(local.x-14)<2.3
       if(!menu)audio.motion(race)
       powers.step(race,dt,menu)
-      motion.step(dt,behind,local.lane,local.parked/PARK)
+      motion.step(dt,behind,local.lane,local.parked/PARK,race)
       if(!menu && mode!=='lab')hud.update(race,mode,countdown,noticeEnd)
       renderer.render(scene,camera)
     }
@@ -837,7 +848,14 @@ async function openShop() {
     }
     for(const drop of race.drops)if(!spills.has(drop))spill(drop)
   }
-  network=multiplayer({pool,
+  const stage=$('#marketChoice')
+  stage.href=night?(location.protocol==='file:'?'Applebell.html':'applebell.html'):(location.protocol==='file:'?'Moonberry.html':'moonberry.html')
+  if(night){
+    $('#intro').innerHTML='<b>Moonberry Night Market</b> &nbsp;·&nbsp; Race 3 bots &nbsp;·&nbsp; Cyan arrows boost speed'
+    $('#labBtn').hidden=true
+    for(const btn of lengths)btn.setAttribute('aria-pressed',String(+btn.dataset.sec===seconds))
+  }
+  network=night?{playing:false,open:false,input:()=>false}:multiplayer({pool,
     signal:msg=>chat.receive(msg,race),
     preview(players,seat){
       shop??=storefront(studio,pool,scene)

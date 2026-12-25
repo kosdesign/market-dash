@@ -14,16 +14,16 @@ export function starGeometry() {
   return new T.ExtrudeGeometry(star,{depth:.11,bevelThickness:.045,bevelSize:.035,bevelSegments:2})
 }
 
-export function marketMotion(scene, clips, goods, scale) {
+export function marketMotion(scene, clips, goods, scale, festival) {
   // Blender exports a separate action per animated object, starting at frame 1.
   const tracks = clips.flatMap(clip=>clip.tracks)
-  if(!tracks.length) throw Error('Missing market animation')
+  if(!festival && !tracks.length) throw Error('Missing market animation')
   for(const track of tracks) track.shift(-track.times[0])
   const loop = new T.AnimationClip('Applebell',8,tracks)
   const mixer = new T.AnimationMixer(scene)
-  mixer.clipAction(loop).play()
+  if(!festival)mixer.clipAction(loop).play()
   const find = name=>scene.getObjectByName(name)
-  const cashiers = [1,2,3].map(i=>{
+  const cashiers = festival?[]:[1,2,3].map(i=>{
     const bunny = find('Bunny'+i)
     // Animated roots have absolute positions. Move their event parents by deltas.
     const root = new T.Group()
@@ -33,7 +33,7 @@ export function marketMotion(scene, clips, goods, scale) {
       ticket:find('Ticket'+i),age:Infinity}
   })
   const scaleMeshes=[]
-  scale.traverse(o=>{ if(o.isMesh)scaleMeshes.push(o) })
+  scale?.traverse(o=>{ if(o.isMesh)scaleMeshes.push(o) })
   const star=starGeometry()
   const colors=[0xffac26,0xfff886,0x3de6bd,0xff6c91].map(color=>
     new T.MeshBasicMaterial({color}))
@@ -45,7 +45,7 @@ export function marketMotion(scene, clips, goods, scale) {
   }
   const bursts=cashiers.map(()=>Array.from({length:11},(_,i)=>makeStar(i)))
   const flights=[]
-  for(const g of goods){
+  if(!festival)for(const g of goods){
     const item=g.obj.children.find(o=>o.name.startsWith('Treat'))
     const glint=g.obj.children.find(o=>o.name.startsWith('Glint'))
     // These local offsets are animated, so scale both around the stationary stand.
@@ -65,7 +65,7 @@ export function marketMotion(scene, clips, goods, scale) {
     target.visible=false
     flights.push({prop,start:prop.position.clone(),target,age:0})
   }
-  function pay(lane) { cashiers[lane].age=0 }
+  function pay(lane) { if(festival)festival.pay(lane);else cashiers[lane].age=0 }
   function restore(){
     for(const c of cashiers){
       if(!c.offset)continue
@@ -78,13 +78,15 @@ export function marketMotion(scene, clips, goods, scale) {
   }
   function reset(){
     restore()
+    festival?.reset()
     mixer.setTime(0)
     for(const f of flights)scene.remove(f.prop)
     flights.length=0
     for(const c of cashiers)c.age=Infinity
     for(const stars of bursts)for(const mesh of stars)mesh.visible=false
   }
-  function step(dt,behind,lane,held) {
+  function step(dt,behind,lane,held,race) {
+    festival?.step(dt,behind,lane,held,race)
     restore()
     mixer.update(dt)
     for(const o of scaleMeshes){

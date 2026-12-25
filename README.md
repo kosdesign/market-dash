@@ -1,4 +1,4 @@
-# Market Dash · Applebell Market
+# Market Dash
 
 A 3D shopping race for one shopper against three bots or 2–6 friends.
 
@@ -14,7 +14,9 @@ npm start
 
 Open [Applebell Market](http://localhost:5182/). For LAN play, open the host's LAN address before copying an invite. The Node server handles rooms at `/ws` and health checks at `/healthz`. The routes `/`, `/index.html` and `/applebell.html` all serve the same 3D game.
 
-For offline Solo play, open `output/applebell/Applebell.html` after building.
+Choose [Moonberry Night Market](http://localhost:5182/moonberry.html) for a Solo race against three bots. The market switch on either menu opens the other stage. See the [Moonberry guide](design/moonberry/README.md) for its boost strip, food cart and Blender export.
+
+For offline Solo play, open `output/applebell/Applebell.html` or `output/applebell/Moonberry.html` after building.
 
 ## Verify changes
 

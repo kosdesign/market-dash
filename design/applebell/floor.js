@@ -20,8 +20,24 @@ function circle(p,x,z,r){
   const d=Math.hypot(dx,dz)
   if(d<r) push(p,d ? dx/d : 1,d ? dz/d : 0,r-d)
 }
-export function confine(p) {
+export function confine(p,r) {
   circle(p,center.x,center.z,radius)
+  if(r?.moonberry){
+    // Kiosk counters follow the angled awnings in the Blender scene.
+    for(const side of [-1,1]){
+      for(const [cx,cz,dx,dz,half] of [[13.28,7.95,.225, .974,2.86],[12.45,15.32,.438,.899,2.66]]){
+        const x=14+side*cx
+        const along=clamp(dx*side*(p.x-x)+dz*(p.z-cz),-half,half)
+        circle(p,x+side*dx*along,cz+dz*along,2.05)
+      }
+      circle(p,14+side*12.7,12.16,1.34)
+    }
+    if(p.x<2.52)push(p,1,0,2.52-p.x)
+    if(p.x>25.48)push(p,-1,0,p.x-25.48)
+    if(p.z<4.24)push(p,0,1,4.24-p.z)
+    if(p.z>17.65)push(p,0,-1,p.z-17.65)
+    return
+  }
   for(const side of [-1,1]){
     const x=14+11.54*side
     const along=clamp(.602*(p.x-x)-.799*side*(p.z-12.42),-1.14,1.14)

@@ -169,7 +169,15 @@ td div{display:flex;align-items:center;gap:.44cqw}
 #mute[aria-pressed=true]{background:#00654f;color:white}
 #pauseSound{margin:.6cqw auto}
 /* ROOM_STYLES */
+#marketChoice{pointer-events:auto;position:absolute;left:1.5%;top:12%;display:flex;align-items:center;gap:.55cqw;text-decoration:none;background:#43226d;color:#fff3d0;border:.16cqw solid #ffd983;box-shadow:0 .29cqw #241745;border-radius:1.4cqw;padding:.58cqw .94cqw;font-size:1.3cqw}
+#marketChoice b{color:#ffdd60;font-size:1.75cqw}
+#marketChoice:hover{filter:brightness(1.18)}
+body[data-market=moonberry]{background:radial-gradient(ellipse,#49347b,#140f30)}
+body[data-market=moonberry] #intro{background:#43226d}
+body[data-market=moonberry] #lobby{background:linear-gradient(#21103e66,transparent 38%,transparent 60%,#15092ada)}
+body[data-market=moonberry] #marketChoice{background:#056250}
 </style>
+<body data-market="MARKET_ID">
 <main>
 <template id="crownIcon">
   <svg class="crown" viewBox="0 0 48 36" aria-hidden="true">
@@ -190,6 +198,7 @@ td div{display:flex;align-items:center;gap:.44cqw}
   <button id="reactionsBtn" class="chip" title="Reactions (R)"><img alt="">Reactions</button>
   <button id="guideBtn" class="chip" title="Power-ups (I)"><img alt="">Power-ups</button>
   <button id="labBtn" class="chip" title="Power Lab (V)"><img alt="">Power Lab</button>
+  <a id="marketChoice"><b>SWITCH_ICON</b>SWITCH_NAME ›</a>
   <div id="logo"><i class="flag"></i><h1>Market <em>Dash</em></h1><i class="flag"></i></div>
   <div id="intro">Race 3 bots &nbsp;·&nbsp; Fill your list and stop at <b>PAY</b> &nbsp;·&nbsp; Highest score wins</div>
   <div id="dock" class="panel row">

@@ -1,3 +1,4 @@
+import { traffic, festival } from '../moonberry/rules.js'
 // Applebell's arena uses the actual GLB stands and tills, plus round/capsule
 // scenery. All drivers use the same fixed-step rules, including the bots.
 import { ORDERS, MATCH_TICKS, TICK_RATE, CHECKOUT_TICKS, PAD_W, PAD_D } from '../../shared/game.ts'
@@ -18,7 +19,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 const slots = index => orders[index ? 1+(index-1)%(orders.length-1) : 0]
   .map(type => ({type, state:'need'}))
 
-export function createRace(goods, pads, human=0, seconds=SECONDS, random=Math.random, count=4) {
+export function createRace(goods, pads, human=0, seconds=SECONDS, random=Math.random, count=4, moonberry=false) {
   const players = Array.from({length:count},(_,id) => {
     const seat = human<0 ? id : (id-human+count)%count
     const x = [10.2,17.8,21.1,6.9,12.75,15.25][seat]
@@ -26,13 +27,13 @@ export function createRace(goods, pads, human=0, seconds=SECONDS, random=Math.ra
       id, x, z:15.22, yaw:Math.PI, vx:0, vz:0, turn:0, dash:0, cooldown:0,
       speed:0, guard:0, stun:0, frozen:0, slow:0,
       shield:0, hit:0, bump:0, parked:0, score:0, orders:0, items:0, lane:-1,
-      order:slots(0), bot:human<0 || id===human ? null : {
+      order:moonberry?[4,0,5].map(type=>({type,state:'need'})):slots(0), bot:human<0 || id===human ? null : {
         seat, think:0, target:null, wait:seat*9, avoid:0, prev:{x,z:15.22}
       }
     }
   })
   return {
-    ...createPowers(), players, human, random, goods:goods.map(({type,x,z})=>({type,x,z,ready:0})),
+    ...createPowers(), ...(moonberry?{moonberry, vendor:traffic(0,HZ)}:{}), players, human, random, goods:goods.map(({type,x,z})=>({type,x,z,ready:0})),
     pads, drops:[], events:[], tick:0, duration:seconds*HZ, finished:false
   }
 }
@@ -93,6 +94,10 @@ export function pilot(r,p) {
   if(path.d<.28)return stop
   let angle=Math.atan2(path.x,path.z)
   const forward=Math.sin(angle), down=Math.cos(angle)
+  const cart=r.vendor
+  if(cart?.active && Math.abs(p.x-cart.x-cart.direction*.85)<1.9 && Math.abs(p.z-cart.z)<1.7){
+    return {x:0,z:p.z<cart.z?-1:1}
+  }
   let strike=false
   let steer=0
   for(const q of r.players){
@@ -119,6 +124,7 @@ export function pilot(r,p) {
 export function drive(r,p,input){
   for(const key of ['cooldown','hit','bump','shield'])if(p[key])p[key]--
   if(locked(p))return
+  if(r.moonberry)festival(r,p,HZ)
   const len=Math.hypot(input.x,input.z)
   const heading=len?Math.atan2(input.x,input.z):p.yaw
   if(input.dash && !p.slow && !p.cooldown && !p.hit && laneAt(r,p)<0){
@@ -151,7 +157,7 @@ export function drive(r,p,input){
   p.x+=p.vx/HZ
   p.z+=p.vz/HZ
   const vx=p.vx,vz=p.vz
-  confine(p)
+  confine(p,r)
   const loss=Math.hypot(p.vx-vx,p.vz-vz)
   if(loss>3.65 && !p.bump){
     const nx=(p.vx-vx)/loss,nz=(p.vz-vz)/loss
@@ -207,7 +213,7 @@ function collide(r,a,b) {
     const impulse=Math.max(0,closing)*((hardA||hardB) ? 1.14 : .64)
     p.vx+=sign*nx*impulse
     p.vz+=sign*nz*impulse
-    confine(p)
+    confine(p,r)
   }
   if(hardA || hardB || (closing>2.1 && !a.bump && !b.bump)){
     a.bump=b.bump=19
@@ -251,6 +257,7 @@ function shop(r,p) {
 export function tick(r,input=stop,drivers=null) {
   if(r.finished)return
   r.tick++
+  if(r.moonberry)r.vendor=traffic(r.tick,HZ)
   r.drops=r.drops.filter(g=>g.end>r.tick)
   startPowers(r)
   const commands=r.players.map(p=>locked(p)||p.out?stop:drivers?drivers[p.id]:p.id===r.human ? input : p.bot ? pilot(r,p) : stop)

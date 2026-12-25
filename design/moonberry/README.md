@@ -50,3 +50,22 @@ The source file defaults to 1920 × 1080. To render the lighter preview with Ble
 blender -b Moonberry-Motion.blend --python-expr "import bpy; s=bpy.context.scene; s.render.resolution_percentage=50; s.cycles.samples=4" -a
 ffmpeg -framerate 30 -start_number 1 -i frames/Moonberry-%04d.png -frames:v 180 -c:v libx264 -crf 15 -preset slow -pix_fmt yuv420p -movflags +faststart Moonberry-Motion.mp4
 ```
+
+## Phase 7.4 · Play against three bots
+
+Run `npm run build` and `npm start` in the game directory. Open [Moonberry Night Market](http://localhost:5182/moonberry.html) or use the market switch in Applebell. Both pages are self-contained. Keep the two files in `output/applebell` together when copying the offline version so the switch works.
+
+Choose a shopper and start the one-minute sprint or four-minute race. Move with WASD, the arrow keys or a drag. Use Space or Dash to burst forward. Collect items marked by yellow rings and stop on any green PAY pad for one second. Each delivery scores 10 per item. Finishing the list adds 20. The first list includes mango sticky rice, bubble tea and a star waffle.
+
+The cyan arrows on the east side grant 1.35 seconds of speed. A warning marks the upper crossing two seconds before a food cart appears. The cart alternates directions every twelve seconds. It bumps unprotected shoppers without taking their items. Friends and Naka Lite sessions still run in Applebell.
+
+### Export the festival again
+
+The checked-in WebP, compressed GLB and stock positions are enough for a normal game build. Run these commands from this directory after changing the Blender scene.
+
+```sh
+blender -b Moonberry-Motion.blend --python-exit-code 1 -P bake.py
+node ../applebell/build.mjs --festival --web
+```
+
+The still pass contains fixed scenery and lighting. The WebGL pass uses Blender meshes for the six foods, signs, clerks, moon, berry, wheel and lanterns. The browser animates them and draws the traffic cart, boost, steam and particle effects. Blender coordinates map to game coordinates as (14 + x, 0.25 + height, 10.73 − y).

@@ -36,8 +36,8 @@ async function serve(req:IncomingMessage,res:ServerResponse) {
   if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405).end();return;}
   const path = decodeURIComponent(new URL(req.url??'/', 'http://local').pathname);
   if(path==='/healthz'){res.writeHead(200,{'content-type':'text/plain'}).end('ok');return;}
-  if(!['/','/index.html','/applebell.html'].includes(path)){res.writeHead(404).end();return;}
-  const file=resolve(dist,'applebell.html');
+  if(!['/','/index.html','/applebell.html','/moonberry.html'].includes(path)){res.writeHead(404).end();return;}
+  const file=resolve(dist,path==='/moonberry.html'?'moonberry.html':'applebell.html');
   let source=file;
   res.setHeader('Vary','Accept-Encoding');
   const accepted = (req.headers['accept-encoding'] ?? '').toLowerCase().split(',').map(value=>value.trim());

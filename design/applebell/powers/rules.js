@@ -67,7 +67,7 @@ export function scatter(r,p,slot,dx,dz,bomb=false) {
   slot.state='need'
   const drop={type:slot.type,owner:p.id,fromX:p.x,fromZ:p.z,x:p.x+dx,z:p.z+dz,vx:0,vz:0,
     ready:r.tick+24,unlock:r.tick+24+Math.round(.8*HZ),end:r.tick+(bomb?15:10)*HZ}
-  confine(drop)
+  confine(drop,r)
   r.drops.push(drop)
   r.events.push({kind:'spill',p,slot,drop,bomb})
 }
@@ -105,7 +105,7 @@ function chase(r,c) {
   const step=Math.min(path.d,CHICKEN_SPEED/HZ)
   c.x+=Math.sin(c.yaw)*step
   c.z+=Math.cos(c.yaw)*step
-  confine(c)
+  confine(c,r)
   if(distance(c,p)>.82)return true
   const blocked=block(r,p,K.Chicken)
   r.events.push({kind:'chickenEnd',c,result:blocked?'bounce':'tumble'})

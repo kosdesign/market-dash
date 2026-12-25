@@ -16,7 +16,7 @@ const enter=[{translate:'0 -90%',scale:'.7',opacity:0},{translate:'0 8%',scale:'
   {translate:'0 -4%',scale:'.98'},{translate:'0 0',scale:1}]
 const wobble=[0,-8,6,-4,0].map(deg=>({rotate:deg+'deg'}))
 
-export function raceHud({cast,icons,powers,film,screenPoint}){
+export function raceHud({cast,icons,powers,film,screenPoint,products=GOODS}){
   const root=$('#hud'),order=$('#order'),layer=$('#prizes'),toast=$('#toast')
   const timer=$('#timer'),clock=$('#clock'),buffs=$('#buffs'),dash=$('#dash'),tip=$('#tip')
   const slots=new Map(),badges=new Map(),flights=new Map(),motions=new Set()
@@ -102,7 +102,7 @@ export function raceHud({cast,icons,powers,film,screenPoint}){
       const prev=cell.dataset.state
       cell.dataset.state=slot.state
       cell.className='cart '+(slot.state==='cart'?'carted':slot.state)
-      cell.firstChild.alt=GOODS[slot.type][0]+', '+({cart:'in cart',paid:'paid',need:'needed'})[slot.state]
+      cell.firstChild.alt=products[slot.type][0]+', '+({cart:'in cart',paid:'paid',need:'needed'})[slot.state]
       if(slot.state!=='cart')cancelFlight(slot)
       if(prev)animate(cell,slot.state==='need'?wobble:bounce)
     }
