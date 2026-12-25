@@ -16,19 +16,28 @@ export const embedded: boolean = typeof window !== 'undefined' && window.parent 
 export function takeLaunchToken(): string | null {
   const params = new URLSearchParams(location.hash.slice(1));
   const token = params.get('token');
-  if (token !== null) history.replaceState(null, '', location.pathname + location.search);
+  if (token !== null) {
+    // A frame reload can change document.referrer to the game itself.
+    // Keep the launch parent's origin with this history entry, never the token.
+    const platformOrigin = embedded ? referrerOrigin() : null;
+    history.replaceState({ platformOrigin }, '', location.pathname + location.search);
+  }
   return token || null;
 }
 
 /** The session id the platform put in the query (`?session=...`). Not a secret. */
 export const sessionIdFromUrl = (): string | null => new URLSearchParams(location.search).get('session');
 
-function parentOrigin(): string {
+function referrerOrigin(): string {
   try {
     return document.referrer ? new URL(document.referrer).origin : '*';
   } catch {
     return '*';
   }
+}
+
+function parentOrigin(): string {
+  return location.ancestorOrigins?.[0] || history.state?.platformOrigin || referrerOrigin();
 }
 
 export type PlatformEvent =

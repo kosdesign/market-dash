@@ -80,3 +80,28 @@ test('party photos accept HTTPS and omit invalid or missing pictures',()=>{
     assert.equal(profilePhoto(photo),undefined)
   }
 })
+
+test('Naka iframe reload keeps ready, ended and leave addressed to the launch parent',async t=>{
+  const messages:any[]=[]
+  const parent={postMessage:(event:unknown,origin:string)=>messages.push([event,origin])}
+  const history={state:null,replaceState(state:any){this.state=state}}
+  const location={pathname:'/games/dash/',search:'?session=test',hash:'#token=fixture'}
+  const document={referrer:'https://party.example/room'}
+  const globals={window:{parent},location,history,document}
+  const previous=Object.getOwnPropertyDescriptors(globalThis)
+  for(const [key,value] of Object.entries(globals))Object.defineProperty(globalThis,key,{value,configurable:true})
+  t.after(()=>{
+    for(const key of Object.keys(globals)){
+      if(previous[key])Object.defineProperty(globalThis,key,previous[key])
+      else Reflect.deleteProperty(globalThis,key)
+    }
+  })
+  const api=await import('../src/naka-platform.ts')
+  assert.equal(api.takeLaunchToken(),'fixture')
+  assert.deepEqual(history.state,{platformOrigin:'https://party.example'})
+  location.hash=''
+  document.referrer='https://game.example/games/dash/?session=test'
+  assert.equal(api.takeLaunchToken(),null)
+  for(const type of ['ready','ended','leave'] as const)api.toPlatform({type})
+  assert.deepEqual(messages,['ready','ended','leave'].map(type=>[{source:'nakalite-game',type},'https://party.example']))
+})
