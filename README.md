@@ -39,3 +39,7 @@ Run `npm run bench:markets` for 16 seeded, one-minute races per map. All six car
 - Run `npm run preview:naka -- 2` to simulate two platform seats locally.
 
 See the [Applebell guide](design/applebell/README.md) for controls, assets, multiplayer and Naka Lite deployment. The [3D design notes](design/MARKET-DASH-3D.md) cover the original direction.
+
+## Release verification
+
+Run `npm run qa:release` for a four-minute, twelve-client Naka Lite integration check on loopback. Run `npm run package:release` after a successful build to create a runtime archive at `output/release/market-dash-7.10-rc.tar.gz`. See the [release checklist](RELEASE.md) for deployment, staging checks and rollback.

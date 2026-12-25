@@ -7,6 +7,8 @@
     "build": "tsc --noEmit && node design/applebell/build.mjs --web",
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "start": "node --experimental-strip-types server/index.ts",
+    "qa:release": "node --experimental-strip-types scripts/qa-release.mjs",
+    "package:release": "node scripts/package-release.mjs",
     "preview:naka": "node scripts/naka-preview.mjs",
     "bench:applebell": "node --experimental-strip-types scripts/bench-applebell.ts",
     "bench:jitter": "node --experimental-strip-types scripts/bench-applebell-jitter.ts",
