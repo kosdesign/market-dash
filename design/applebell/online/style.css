@@ -34,7 +34,7 @@
 #copyLink{font-size:1.27cqw;padding-inline:1cqw}
 #copyCode{font-size:1.8cqw;padding:.62cqw .88cqw}
 #roster,#choices{position:absolute;left:1.93%;width:96.14%;display:grid;grid-template-columns:repeat(6,1fr);gap:0;justify-items:center}
-#roster{top:40.3%;pointer-events:none;z-index:1}
+#roster{top:42.1%;pointer-events:none;z-index:1}
 #roster>div{color:#644223;font-size:1.18cqw;border-radius:2cqw;background:#fff6dbeb;padding:.38cqw 1.13cqw;box-shadow:0 .23cqw #6d412d4a;align-self:end;position:relative}
 #roster>div:has(b){border:.21cqw solid white;background:var(--tone);color:white;padding:.37cqw 1.13cqw;border-radius:1.25cqw;min-width:9cqw}
 #roster>div.me{border-color:#ffdc53;box-shadow:0 0 0 .19cqw #703d14}
@@ -95,14 +95,47 @@
 
 #roster .partyPhoto{position:absolute;left:-1.39cqw;top:-1.2cqw;width:2.88cqw;height:2.88cqw;border-radius:50%;border:.18cqw solid white;object-fit:cover;background:var(--paper)}
 
-#stageVote,#winnerStage{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
-#stageVote{top:21%;text-align:center}
-#stageVote .row{gap:1.15cqw}
-#stageVote button{background:#096853;color:white;border:.24cqw solid white;box-shadow:0 .36cqw #053e39;padding:.64cqw 1.2cqw;gap:.75cqw;font-size:1.62cqw;border-radius:1.65cqw}
-#stageVote [data-stage=moonberry]{background:#553693;box-shadow:0 .36cqw #341d60}
-#stageVote button[aria-pressed=true]{border-color:#ffdf58;outline:.19cqw solid #7e481f}
-#stageVote b{border-radius:50%;min-width:2.35cqw;line-height:2.35cqw;background:#fff6de;color:#34225a}
-#stageVote [aria-pressed=true] b{background:#ffdf58}
-#stageHint,#winnerStage{background:#251444eb;color:#fff6df;border-radius:2cqw;padding:.35cqw 1.25cqw}
-#stageHint{display:inline-block;margin-top:.7cqw;font-size:1.24cqw}
-#winnerStage{top:29%;font-size:2cqw;border:.18cqw solid #ffdf58}
+#stageVote,#winnerStage{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center}
+#stageVote{top:24%}
+#stageVote .row{gap:1cqw}
+#stageVote span,#stageHint{background:#251444ed;color:#fff6df;border-radius:2cqw;padding:.5cqw 1cqw;font-size:1.45cqw}
+#stageVote b{color:#ffde59;margin-left:.3cqw}
+#stageVote[data-choice=applebell] span:first-child,#stageVote[data-choice=moonberry] span:last-child{outline:.2cqw solid #ffde59}
+#stageVote[data-choice=applebell] span:first-child:before,#stageVote[data-choice=moonberry] span:last-child:before{content:'✓ ';color:#ffdf60}
+#stageHint{display:inline-block;margin-top:.95cqw;font-size:1.23cqw;padding:.24cqw 1.25cqw}
+#openVote{font-size:1.75cqw;padding:.83cqw 1.6cqw}
+.mapCard,#winnerStage{--paint:#046658;--edge:#043f39;--light:#9effdc;background:var(--paint);color:white;border:.26cqw solid #fffcdf;border-radius:1.9cqw;box-shadow:0 .4cqw var(--edge),0 .75cqw 1cqw #22123a44}
+[data-stage=moonberry],body[data-market=moonberry] #winnerStage{--paint:#57318d;--edge:#301958;--light:#f1cbff}
+#mapPreview{width:88cqw;max-height:none;margin:auto;padding:0 1cqw 1.5cqw;text-align:center;font:inherit;overflow:visible;background:none;color:white;border:none}
+#mapPreview::backdrop{background:#0e183ed9;backdrop-filter:blur(.55cqw)}
+#mapName{color:#fff7d9;font-size:3.25cqw;margin:0 0 1.5cqw;text-shadow:0 .26cqw #160e32}
+#mapPreview .row{gap:2.4cqw}
+#closeMap{position:absolute;right:1.4cqw;top:0;border:.2cqw solid white;border-radius:50%;background:#155342;font-size:2.5cqw;width:3.7cqw;height:3.7cqw}
+.mapCard{display:flex;flex-direction:column;width:41cqw;position:relative;padding:.58cqw .58cqw 1.4cqw;cursor:pointer}
+.mapCard img{width:100%;border-radius:1.18cqw;aspect-ratio:16/9;object-fit:cover}
+.mapCard small,#winnerStage small{display:block;font-size:1.14cqw;letter-spacing:.14em;text-transform:uppercase;color:var(--light);margin:1.1cqw 0 .2cqw}
+.mapCard strong{font-size:2.65cqw;letter-spacing:-.035em;text-shadow:0 .21cqw var(--edge)}
+.mapCard span{font-size:1.39cqw;margin:.5cqw 0 1.2cqw;font-weight:600}
+.mapCard em,.mapCard b{background:#ffdc5c;color:#412906;border-radius:2.2cqw;font-style:normal}
+.mapCard em{min-width:18cqw;font-size:1.87cqw;padding:.76cqw 1.7cqw;box-shadow:0 .34cqw #e07d15}
+.mapCard em:after{content:'Select market  ›'}
+.voting .mapCard em:after{content:'Vote for this  ›'}
+.mapCard[aria-pressed=true]{border-color:#ffdb47;outline:.19cqw solid #ffdc59}
+.mapCard[aria-pressed=true] em:after{content:'✓ Selected'}
+.voting .mapCard[aria-pressed=true] em:after{content:'✓ Your vote'}
+.mapCard b{display:none;position:absolute;top:1.45cqw;left:1.45cqw;font-size:1.53cqw;padding:.45cqw 1.15cqw;box-shadow:0 .22cqw #25144476}
+.voting .mapCard b{display:block}
+#winnerStage small{margin:0 0 .3cqw}
+#winnerStage{bottom:7.8%;padding:.9cqw 3cqw 1.1cqw;line-height:1.05;border-color:#ffe485;border-radius:2cqw}
+#winnerStage small{color:#ffdf72;font-size:1.24cqw;letter-spacing:.19em}
+#winnerStage small:before,#winnerStage small:after{content:' ✦ '}
+#winnerStage strong{font-size:3.1cqw;letter-spacing:-.035em;text-shadow:0 .25cqw var(--edge)}
+@media(prefers-reduced-motion:no-preference){
+  #hud:not(.still) #winnerStage,#mapPreview[open]{animation:marketPop .48s ease-out}
+  @keyframes marketPop{0%{scale:.72;opacity:0}62%{scale:1.05}100%{scale:1;opacity:1}}
+}
+
+#hud:has(#winnerStage:not([hidden])){background:linear-gradient(#110c2c88,transparent 30%,transparent 68%,#110c2cb8);box-shadow:inset 0 1.7cqw #130e29,inset 0 -1.7cqw #130e29}
+#hud:has(#winnerStage:not([hidden])) :is(#tip,#dash,#chat,#clock,#order,#scores>*:not(#pause)){visibility:hidden}
+#hud #winnerStage:not([hidden]) + #cue{top:12%;font-size:8cqw}
+#mapDeadline{position:absolute;left:1.4cqw;top:.45cqw;background:#241447ed;padding:.6cqw 1cqw;border:.14cqw solid white;border-radius:2cqw;font-size:1.38cqw;font-variant-numeric:tabular-nums}

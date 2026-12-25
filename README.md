@@ -20,9 +20,11 @@ For offline Solo play, open `output/applebell/Applebell.html` or `output/applebe
 
 ## Multiplayer market vote
 
-Open **Friends** from either market, create a room and share the invite. Each of the 2–6 players can pick a shopper and vote for Applebell Market or Moonberry Night Market. Click the other market to change your vote. Guests press **Ready!** and the host starts the race. A rematch keeps the winning market.
+Open **Friends** from either market, create a room and share the invite. Each of the 2–6 players can pick a shopper and vote for Applebell Market or Moonberry Night Market. Click the other market to change your vote. Select either large preview card to vote. Use **Change vote** to open both cards again. Guests press **Ready!** and the host starts the race. A rematch keeps the winning market.
 
 Naka Lite uses the same vote during its 25-second shopper selection. The race starts early when everyone has joined, picked and voted. At the deadline, missing votes count as abstentions. The server counts one vote per connected player, breaks a tied vote randomly and defaults to Applebell if nobody votes. Rejoining players receive the same market and race state.
+
+Solo and multiplayer show the selected market during the existing three-second countdown. The game closes any open preview at the start. Reduced motion skips the camera move. Rejoining an active race skips the intro.
 
 ## Verify changes
 

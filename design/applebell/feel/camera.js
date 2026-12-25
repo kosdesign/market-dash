@@ -24,6 +24,7 @@ export function cameraFeel(world,hud,toggle,preference){
   }
   function set(value){
     reduced=value
+    hud.classList.toggle('still',reduced)
     toggle.setAttribute('aria-pressed',String(reduced))
     toggle.textContent=reduced?'Reduced motion ✓':'Full motion'
     reset()
@@ -49,7 +50,7 @@ export function cameraFeel(world,hud,toggle,preference){
     shake=Math.max(0,shake-dt)
     return dt-frozen
   }
-  function frame(r,countdown,end=0){
+  function frame(r,countdown,end=0,reveal=0){
     const left=(r.duration-r.tick)/HZ
     const rush=left>0 && left<=10
     hud.classList.toggle('rush',rush)
@@ -66,9 +67,9 @@ export function cameraFeel(world,hud,toggle,preference){
     const u=shake/.235
     const force=u*u
     const kick=force*Math.sin((1-u)*Math.PI*5)
-    const zoom=1+.079*start+.038*finish+.016*force
+    const zoom=1+reveal*.41+.079*start+.038*finish+.016*force
     const dx=kick*x*.37
-    const dy=kick*z*.51-start*1.48
+    const dy=kick*z*.51-start*1.48+reveal*(r.moonberry?4:2)
     world.style.transform=zoom===1?'':'translate('+dx+'%,'+dy+'%) scale('+zoom+')'
   }
   return {reset,hit,advance,frame,get reduced(){return reduced}}

@@ -150,3 +150,19 @@ test('slow finish eases into normal playback and respects reduced motion',()=>{
   assert.equal(finishTime(.33,true),.33)
   for(let i=0;i<150;i++)assert.ok(finishTime((i+1)/60)>finishTime(i/60))
 })
+
+test('market intro frames each landmark and skips camera motion when reduced',()=>{
+  const world={style:{transform:''}},toggle={setAttribute(){},onclick:()=>{}}
+  const hud={classList:{remove(){},toggle(){}},style:{removeProperty(){},setProperty(){}}}
+  const film=cameraFeel(world,hud,toggle,{matches:false,addEventListener(){}})
+  const {r}=track()
+  film.frame(r,3*HZ,0,1)
+  assert.match(world.style.transform,/2%\) scale\(1\.41\)/)
+  film.frame({...r,moonberry:true},3*HZ,0,1)
+  assert.match(world.style.transform,/4%\) scale\(1\.41\)/)
+  film.frame({...r,tick:HZ},0)
+  assert.equal(world.style.transform,'')
+  toggle.onclick()
+  film.frame(r,3*HZ,0,1)
+  assert.equal(world.style.transform,'')
+})

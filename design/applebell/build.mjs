@@ -30,9 +30,12 @@ for(const [prefix,layout] of [['Pickup',stock],['Checkout',pads]]){
 }
 const font = readFileSync(local('../../node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2'))
 const fontLicense = readFileSync(local('../../node_modules/@fontsource-variable/outfit/LICENSE'),'utf8')
+const postcard=id=>readFileSync(local('online/'+id+'.webp')).toString('base64')
 const page = readFileSync(local('market.html'),'utf8')
   .replace('/* HUD_STYLES */',readFileSync(local('hud/style.css'),'utf8'))
   .replace('/* ROOM_STYLES */',readFileSync(local('online/style.css'),'utf8'))
+  .replace('DAY_POSTCARD',postcard('applebell'))
+  .replace('NIGHT_POSTCARD',postcard('moonberry'))
   .replace('OUTFIT_FONT', font.toString('base64'))
 const license = readFileSync(local('../../node_modules/three/LICENSE'),'utf8')
 const models = [pack(glb), asset('../mochi-mint/animated/Mochi.glb'),
@@ -58,7 +61,6 @@ for(const night of [false,true]){
   const name=night?'Moonberry':'Applebell'
   const html=page.replace('MARKET_ID',name.toLowerCase())
     .replace('Applebell Market',night?'Moonberry Night Market':'Applebell Market')
-    .replace('SWITCH_ICON',night?'☀':'☾').replace('SWITCH_NAME',night?'Applebell Market':'Moonberry Night Market')
     .replace('HALL_IMAGE',hall.toString('base64'))
     .replace('PLAZA_IMAGE',plaza.toString('base64')) + '\n<!-- ' + license + fontLicense + ' -->\n<script>const models=' +
     JSON.stringify(models) + ', soundFiles=' + JSON.stringify(sounds) + ';' + script + '</script>'

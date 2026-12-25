@@ -1,3 +1,4 @@
+import {marketPicker,introTitle} from './online/markets.js'
 import {moonMarket} from '../moonberry/view.js'
 import {products} from '../moonberry/rules.js'
 import { pixelBudget } from './online/performance.js'
@@ -394,11 +395,13 @@ async function openShop() {
   }
   const carts=cartMotion()
   const steering={x:0,z:0,dash:false}
-  let shop,entering=false
+  let shop,entering=false,introStart=null
   let network,soloPick=0,liveMenu=false
   const chat=social(cast,id=>network.chat(id))
   function reset(menu,testing=false,match=null){
     selectMarket(match?!!match.moonberry:homeNight)
+    introStart=null
+    introTitle(night)
     audio.setMarket(night)
     chat.reset(!!match && network.social)
     $('#hud').classList.toggle('multiplayer',!!match)
@@ -626,7 +629,7 @@ async function openShop() {
   }
   $('#reactionsBtn').onclick=$('#closeReactions').onclick=toggleReactions
   window.onkeydown=e=>{
-    if($('#audioPanel').open)return
+    if($('#audioPanel').open || previewPanel.open)return
     if(network.open){
       if(e.code==='Escape')network.exit()
       return
@@ -832,7 +835,15 @@ async function openShop() {
     else if(mode==='finished')victory(dt)
     else if(mode!=='paused'){
       const menu=mode==='menu', local=race.players[selected]
-      if(!menu)film.frame(race,mode==='lab'?3*HZ:countdown)
+      // Network counts arrive at one-second intervals. Interpolate only the
+      // camera, never the authoritative starting signal or player movement.
+      if(!menu){
+        const intro=mode==='countdown' && (!network.playing || introStart!==null)
+        const elapsed=introStart===null?3-countdown/HZ:Math.max(0,now-introStart)/1000
+        const remaining=intro && network.playing?Math.max(0,3-elapsed)*HZ:countdown
+        const reveal=intro?1-T.MathUtils.smoothstep(elapsed,network.playing?1.28:0,2.85):0
+        film.frame(race,mode==='lab'?3*HZ:remaining,0,reveal)
+      }
       const visible=network.playing && mode==='playing'?carts.render(race,now,steering):race.players
       for(const p of race.players) {
         if(p.out)continue
@@ -876,14 +887,13 @@ async function openShop() {
     }
     for(const drop of race.drops)if(!spills.has(drop))spill(drop)
   }
-  const stage=$('#marketChoice')
-  stage.href=night?(location.protocol==='file:'?'Applebell.html':'applebell.html'):(location.protocol==='file:'?'Moonberry.html':'moonberry.html')
+  const previewPanel=marketPicker(homeNight)
   if(night){
     $('#intro').innerHTML='<b>Moonberry Night Market</b> &nbsp;·&nbsp; Race 3 bots &nbsp;·&nbsp; Cyan arrows boost speed'
     $('#labBtn').hidden=true
     for(const btn of lengths)btn.setAttribute('aria-pressed',String(+btn.dataset.sec===seconds))
   }
-  network=multiplayer({pool,
+  network=multiplayer({picker:previewPanel,pool,
     signal:msg=>chat.receive(msg,race),
     preview(players,seat){
       shop??=storefront(studio,pool,scene)
@@ -893,12 +903,14 @@ async function openShop() {
     preferences:()=>({character:soloPick,seconds}),
     back(){entering=false;shop?.leave();selected=soloPick;reset(true)},
     begin(state,seat,left){
+      previewPanel.close()
       selected=state.players.findIndex(p=>p.seat===seat)
       const match=networkRace(state.players,state.duration/HZ,state.seed,state.stage)
       match.human=selected
       reset(false,false,match)
       reconcile(state)
-      if(left===3*HZ)shop?.start(state.players)
+      if(left===3*HZ)introStart=performance.now()
+      if(left===3*HZ && !film.reduced)shop?.start(state.players)
       else shop?.leave()
       entering=!!shop && left===3*HZ
       countdown=left
@@ -906,6 +918,7 @@ async function openShop() {
     },
     count(left){
       countdown=left
+      if(!left && entering)shop?.leave()
       if(!left)carts.accept(race,performance.now(),true)
       audio.count(left/HZ)
       if(!left)mode='playing'

@@ -52,6 +52,7 @@ export function raceHud({cast,icons,powers,film,screenPoint,products=GOODS}){
     for(const c of cast)c.label.classList.remove('leader')
     root.classList.remove('rush')
     $('#cue').textContent=''
+    $('#winnerStage').hidden=true
   }
   let stillOnPause
   function pause(value){
@@ -260,8 +261,7 @@ export function raceHud({cast,icons,powers,film,screenPoint,products=GOODS}){
     if(charging && !dash.disabled){animate(dash,bounce);sparkle(dash)}
     charging=!!p.cooldown || (charging && dash.disabled)
     const winner=$('#winnerStage')
-    winner.hidden=!countdown || !r.stage
-    if(!winner.hidden)winner.textContent=r.moonberry?'🌙 Moonberry Night Market':'🍎 Applebell Market'
+    winner.hidden=!countdown
     const cues=$('#cue')
     cues.hidden=countdown===0 && r.tick>36
     const cue=countdown?String(Math.ceil(countdown/HZ)):'GO!'

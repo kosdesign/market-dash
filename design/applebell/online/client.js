@@ -12,7 +12,7 @@ const storage={
   save(value){try{sessionStorage.setItem(key,JSON.stringify(value))}catch{}}
 }
 
-export function multiplayer({pool,preview,signal,preferences,begin,back,count,frame,correct}){
+export function multiplayer({picker,pool,preview,signal,preferences,begin,back,count,frame,correct}){
   const overlay=$('#online'),form=$('#connectForm'),party=$('#party')
   const platform=!!(session||token)
   let ws,seat,room,resume,retry,deadline,attempt=0,playing=false,ended=false
@@ -45,7 +45,7 @@ export function multiplayer({pool,preview,signal,preferences,begin,back,count,fr
     $('#lobby').inert=true
     $('#roomTitle').textContent=title
     overlay.classList.toggle('outside',view===party)
-    if(view!==party)stopPing()
+    if(view!==party){stopPing();picker.close()}
     party.hidden=view!==party
     form.hidden=view!==form
     clearInterval(deadline)
@@ -117,8 +117,6 @@ export function multiplayer({pool,preview,signal,preferences,begin,back,count,fr
     $('#choices').append(btn)
     return btn
   })
-  const markets=document.querySelectorAll('[data-stage]')
-  for(const b of markets)b.onclick=()=>tell({type:'vote-stage',stage:b.dataset.stage})
   function lobby(msg){
     screen(platform?'Naka Lite party':'Friends room',party)
     const host=msg.host===seat&&!platform
@@ -172,14 +170,7 @@ export function multiplayer({pool,preview,signal,preferences,begin,back,count,fr
     const online=players.filter(p=>p.online)
     const total=online.length
     $('#stageVote').hidden=waiting || !current || !('stageVote' in current)
-    for(const b of markets){
-      const stage=b.dataset.stage
-      b.setAttribute('aria-pressed',String(current?.stageVote===stage))
-      b.querySelector('b').textContent=online.filter(p=>p.stageVote===stage).length
-    }
-    const votes=online.filter(p=>p.stageVote).length
-    $('#stageHint').textContent=(current?.stageVote?'Vote recorded':'Vote for a market')+'  ·  '+votes+'/'+total+
-      (votes?' voted  ·  Ties are random':' voted  ·  Default is Applebell')
+    if(!$('#stageVote').hidden)picker.lobby(msg.room,online,current,stage=>tell({type:'vote-stage',stage}))
     const pending=supportsReady?online.filter(p=>p.seat!==msg.host&&!p.ready).length:0
     $('#hostTools').hidden=!host
     $('#hostStart').disabled=total<2||pending>0
@@ -189,14 +180,18 @@ export function multiplayer({pool,preview,signal,preferences,begin,back,count,fr
     ready.setAttribute('aria-pressed',String(!!current?.ready))
     ready.onclick=()=>tell({type:'ready',ready:!current?.ready})
     for(const b of document.querySelectorAll('[data-time]'))b.setAttribute('aria-pressed',String(+b.dataset.time===msg.seconds))
+    $('#mapDeadline').hidden=!platform || waiting
     if(!platform)return status(total<2?'Invite a friend to race!':total+'/6 online  ·  '+msg.seconds/60+' min  ·  '+
       (pending?pending+' not ready':host?'Everyone is ready!':'Waiting for host'))
     const unpicked=players.filter(p=>p.avatar===undefined || p.stageVote===null)
     $('#choosing').textContent=unpicked.map(p=>p.name+(p.online?'':' (offline)')).join(' · ')
     $('#choosing').hidden=!unpicked.length
     const end=Date.now()+msg.remaining
-    const refresh=()=>status((waiting?'Waiting for your party': 'Pick a shopper and vote')+
-      '  ·  '+Math.max(0,Math.ceil((end-Date.now())/1000))+'s')
+    const refresh=()=>{
+      const time=Math.max(0,Math.ceil((end-Date.now())/1000))+'s'
+      status((waiting?'Waiting for your party':'Pick a shopper and vote')+'  ·  '+time)
+      $('#mapDeadline').textContent='Voting ends in '+time
+    }
     refresh()
     deadline=setInterval(refresh,250)
   }

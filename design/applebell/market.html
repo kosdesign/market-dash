@@ -200,7 +200,7 @@ body[data-market=moonberry] #soundOpen{left:auto;right:1.5%}
   <button id="reactionsBtn" class="chip" title="Reactions (R)"><img alt="">Reactions</button>
   <button id="guideBtn" class="chip" title="Power-ups (I)"><img alt="">Power-ups</button>
   <button id="labBtn" class="chip" title="Power Lab (V)"><img alt="">Power Lab</button>
-  <a id="marketChoice"><b>SWITCH_ICON</b>SWITCH_NAME ›</a>
+  <button id="marketChoice" aria-haspopup="dialog"><b>▦</b>Choose market ›</button>
   <div id="logo"><i class="flag"></i><h1>Market <em>Dash</em></h1><i class="flag"></i></div>
   <div id="intro">Race 3 bots &nbsp;·&nbsp; Fill your list and stop at <b>PAY</b> &nbsp;·&nbsp; Highest score wins</div>
   <div id="dock" class="panel row">
@@ -215,7 +215,7 @@ body[data-market=moonberry] #soundOpen{left:auto;right:1.5%}
 <section id="online" class="modal" role="dialog" aria-labelledby="roomTitle" hidden>
   <div class="panel">
     <button id="backRoom" aria-label="Leave room">×</button>
-    <div class="eyebrow">APPLEBELL MARKET</div>
+    <div class="eyebrow">MARKET DASH</div>
     <h2 id="roomTitle">Play with friends</h2>
     <form id="connectForm">
       <label>Your name<input name="name" id="nickname" maxlength="18" placeholder="Shopper" autocomplete="off"></label>
@@ -225,10 +225,11 @@ body[data-market=moonberry] #soundOpen{left:auto;right:1.5%}
     </form>
     <div id="party" hidden>
       <div id="invite"><button id="copyCode" title="Copy room code"></button><button id="copyLink">Copy invite link</button></div>
-      <div id="stageVote" role="group" aria-label="Vote for a market" hidden>
+      <div id="stageVote" hidden>
         <div class="row">
-          <button data-stage="applebell">🍎 Applebell Market <b>0</b></button>
-          <button data-stage="moonberry">🌙 Moonberry Night Market <b>0</b></button>
+          <span>🍎 Applebell <b id="applebellVotes"></b></span>
+          <button id="openVote" class="cta" aria-haspopup="dialog">Vote for a market</button>
+          <span>🌙 Moonberry <b id="moonberryVotes"></b></span>
         </div>
         <div id="stageHint" aria-live="polite"></div>
       </div>
@@ -260,6 +261,25 @@ body[data-market=moonberry] #soundOpen{left:auto;right:1.5%}
   </footer>
 </section>
 <div id="soundStatus" hidden>Muted · M</div>
+<dialog id="mapPreview" aria-labelledby="mapName" aria-describedby="mapTip">
+  <button id="closeMap" aria-label="Close preview">×</button>
+  <span id="mapDeadline" hidden></span>
+  <h2 id="mapName">Choose a market</h2>
+  <div class="row">
+    <button class="mapCard" data-stage="applebell">
+      <img alt="" src="data:image/webp;base64,DAY_POSTCARD">
+      <b></b><small>Orchard plaza</small><strong>Applebell Market</strong>
+      <span>Collect groceries around the apple fountain.</span>
+      <em></em>
+    </button>
+    <button class="mapCard" data-stage="moonberry">
+      <img alt="" src="data:image/webp;base64,NIGHT_POSTCARD">
+      <b></b><small>Lantern festival</small><strong>Moonberry Night Market</strong>
+      <span>Ride the cyan boost and dodge the food cart.</span>
+      <em></em>
+    </button>
+  </div>
+</dialog>
 <dialog id="audioPanel" aria-labelledby="soundTitle">
   <div class="panel">
     <button id="audioClose" aria-label="Close">×</button>
@@ -305,7 +325,7 @@ body[data-market=moonberry] #soundOpen{left:auto;right:1.5%}
   <div id="presence" role="status" hidden></div>
   <button id="dash" class="cta"><span>» Dash</span></button>
   <div id="toast" role="status" hidden></div><div id="stick" hidden><i></i></div>
-  <div id="winnerStage" hidden></div><div id="cue" hidden></div>
+  <div id="winnerStage" hidden><small></small><strong></strong></div><div id="cue" hidden></div>
 </section>
 <section id="dialog" class="modal" hidden>
   <div id="victory" hidden><strong>★ APPLEBELL PODIUM ★</strong><div id="stage"></div><div id="medal"></div></div>
