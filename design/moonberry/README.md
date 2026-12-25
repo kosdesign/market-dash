@@ -25,3 +25,28 @@ blender -b --python-exit-code 1 -P build.py -- goods
 ```
 
 The builder reads the source scenes in the sibling applebell, friends and mochi-mint directories. Both saved scenes can be opened independently.
+
+## Phase 7.3 · Festival loop
+
+[Watch the silent preview](Moonberry-Motion.mp4) · [Open the animation](Moonberry-Motion.blend) · [Full-size still](Festival.png)
+
+In Blender 5.3 play frames 1–180 at 30 fps. The fixed camera keeps the entire plaza visible. Frame 19 shows Mochi and Sunny cheering together. Each shopper stays by their cart and alternates Idle and Celebrate on the Night parade NLA track. The original face and body tracks remain available, muted in the motion file.
+
+- Collection 02 holds the crescent, garden stars and expression keys. The blueberry pivots from the Blueberry • hop control.
+- Collections 03–08 hold the pickups and roof mascots. The animated models retain the product IDs from the base scene.
+- Collection 16 contains the pendant pivots, fireflies, steam, sparkles and berry control. The bulbs and their supporting wires remain in collection 10.
+- The Ferris wheel rotates four spokes per cycle. Its alternating gondola colors line up again at frame 181. Exclude that duplicate frame from playback.
+
+Rebuild and check the animation from this directory. The checks reopen the saved file and verify the six shoppers, product motion, effect counts and loop boundary.
+
+```sh
+blender -b Moonberry.blend --python-exit-code 1 -P motion.py
+blender -b Moonberry-Motion.blend --python-exit-code 1 -P check-motion.py
+```
+
+The source file defaults to 1920 × 1080. To render the lighter preview with Blender and FFmpeg, run the following commands. Keep the frames directory local.
+
+```sh
+blender -b Moonberry-Motion.blend --python-expr "import bpy; s=bpy.context.scene; s.render.resolution_percentage=50; s.cycles.samples=4" -a
+ffmpeg -framerate 30 -start_number 1 -i frames/Moonberry-%04d.png -frames:v 180 -c:v libx264 -crf 15 -preset slow -pix_fmt yuv420p -movflags +faststart Moonberry-Motion.mp4
+```
