@@ -1,3 +1,4 @@
+import {moonlight} from './moonlight.js'
 import * as T from 'three'
 import {stock,pads,road,express} from './rules.js'
 import {starGeometry} from '../applebell/motion.js'
@@ -85,6 +86,7 @@ export function moonMarket(scene,goods,checkout){
   wheel.material.clippingPlanes=[new T.Plane(new T.Vector3(0,1,0),-3.53)]
   const eyes=[find('Eye0'),find('Eye1')]
   eyes.forEach(o=>moon.attach(o))
+  const illuminate=moonlight(scene,moon)
   const moonY=moon.position.y,berryY=berry.position.y
   const snacks=Array.from({length:6},(_,i)=>find('Snack'+i))
   snacks.forEach(o=>o.removeFromParent())
@@ -133,6 +135,7 @@ export function moonMarket(scene,goods,checkout){
     wheel.rotation.z=-t*4/14
     moon.position.y=moonY+.08*(1-cos(3*t))
     moon.rotation.z=-.11*sin(2*t)
+    illuminate(t,behind)
     const hop=(.5-.5*cos(3*t-.43))**2
     berry.position.y=berryY+.63*hop
     berry.rotation.z=-.22*sin(3*t)
