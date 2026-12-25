@@ -26,6 +26,12 @@ Naka Lite uses the same vote during its 25-second shopper selection. The race st
 
 Solo and multiplayer show the selected market during the existing three-second countdown. The game closes any open preview at the start. Reduced motion skips the camera move. Rejoining an active race skips the intro.
 
+## Six-player performance and balance
+
+Applebell restocks carrots and donuts in 2.2 seconds for five players and 1.4 seconds for six. Apples and bread take 2.6 and 2.2 seconds respectively. All other shelves, including every Moonberry stall, keep the original three seconds. The starting roster fixes these intervals through disconnects. Publish the web build and game server together so both simulations apply the same timings.
+
+Run `npm run bench:markets` for 16 seeded, one-minute races per map. All six carts use the same steering and reaction settings. Compare lists completed and points across runs. These automated runs measure congestion and throughput, not human win rates. Check touch latency and sustained frame rate on real phones before release.
+
 ## Verify changes
 
 - Run `npm test` for game rules, animation, networking and Naka Lite checks.

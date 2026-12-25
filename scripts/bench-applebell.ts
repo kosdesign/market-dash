@@ -5,11 +5,11 @@ import { checkDue,inputStream,packFrame,stateCheck } from '../design/applebell/o
 import { readInput } from '../shared/protocol.ts'
 import { TICK_RATE } from '../shared/game.ts'
 
-function measure(count:number,touch:boolean){
+function measure(count:number,touch:boolean,stage:string){
   const roster=Array.from({length:count},(_,seat)=>({seat,avatar:seat,name:'Shopper '+seat}))
   const drivers=roster.map(()=>({inputX:0,inputZ:0,wantDash:false,lastInput:0,socket:true,encode:inputStream()}))
   const seconds=60
-  const race=networkRace(roster,seconds,1234)
+  const race=networkRace(roster,seconds,1234,stage)
   let previous,up=0,down=0,oldDown=0
   for(let n=0;n<seconds*TICK_RATE;n++){
     for(const [seat,p] of drivers.entries()){
@@ -35,8 +35,8 @@ function measure(count:number,touch:boolean){
       if(race.finished)down+=size
     }
   }
-  return {count,controls:touch?'continuous turns':'turn every second',
+  return {stage,count,controls:touch?'continuous turns':'turn every second',
     'old down B/s':Math.round(oldDown/seconds),'new down B/s':Math.round(down/seconds),
     'old up B/s':5*TICK_RATE,'new up B/s':Math.round(up/count/seconds)}
 }
-console.table([2,6].flatMap(n=>[measure(n,false),measure(n,true)]))
+console.table(['applebell','moonberry'].flatMap(stage=>[2,6].flatMap(n=>[measure(n,false,stage),measure(n,true,stage)])))

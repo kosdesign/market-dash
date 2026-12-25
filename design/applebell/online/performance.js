@@ -1,21 +1,25 @@
 // Change only WebGL resolution, never the CSS coordinate system, touch
 // sensitivity or physics rate. Avoid resizing the framebuffer on brief hits.
-export function pixelBudget(){
+export function pixelBudget(mobile=false){
   let level=0,elapsed=0,frames=0,fast=0
-  const scales=[1,.85,.72,.61]
+  const scales=mobile?[1,.84,.7,.58,.5]:[1,.85,.72,.61]
+  const pixels=mobile?1050000:2100000
   function ratio(width,height,dpr){
-    const ceiling=Math.min(dpr,1.6,Math.sqrt(2100000/Math.max(1,width*height)))
-    return Math.max(Math.min(ceiling,.7),ceiling*scales[level])
+    const ceiling=Math.min(dpr,mobile?1.4:1.6,Math.sqrt(pixels/Math.max(1,width*height)))
+    return Math.max(Math.min(ceiling,mobile ? .6 : .7),ceiling*scales[level])
   }
   function sample(dt){
-    if(dt<=0||dt>.2)return false
+    if(dt<=0||dt>.25)return false
     elapsed+=dt
     frames++
     if(elapsed<1.5)return false
     const fps=frames/elapsed
     elapsed=frames=0
     fast=fps>55?fast+1:0
-    if(fps<46 && level<scales.length-1){level++;return true}
+    if(fps<46 && level<scales.length-1){
+      level=Math.min(scales.length-1,level+(mobile && fps<27?2:1))
+      return true
+    }
     if(fast>=6 && level>0){fast=0;level--;return true}
     return false
   }
@@ -44,4 +48,12 @@ export function delivery(){
     return 'resync'
   }
   return {resume,packet,repair,stalled:now=>now-last>5500}
+}
+
+// Avoid allocating a JS array of numbers for multi-megabyte GLBs and MP3s.
+export function binaryAsset(encoded){
+  if(Uint8Array.fromBase64)return Uint8Array.fromBase64(encoded)
+  const raw=atob(encoded),bytes=new Uint8Array(raw.length)
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+  return bytes
 }

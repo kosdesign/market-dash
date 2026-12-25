@@ -1,3 +1,4 @@
+import { binaryAsset } from '../online/performance.js'
 import cues from './cues.json' with {type:'json'}
 
 // Keep a consistent lead voice. Pick a quiet second take of similar length
@@ -59,13 +60,9 @@ export function mixer(files,prefs,night=false){
     duck=gain(channels.music,1)
     volume()
     pause(paused)
-    loading=Promise.all(Object.entries(files).map(async ([name,encoded])=>{
-      const bytes=Uint8Array.from(atob(encoded),s=>s.charCodeAt(0))
-      buffers[name]=await ctx.decodeAudioData(bytes.buffer)
-    })).then(()=>{
+    loading=decode('Calls').then(buffer=>{
+      buffers.Calls=buffer
       ready=true
-      music(main)
-      if(night)ambience=start('NightMarket','ambience',.36,0,1,0,true)
       for(const fn of pending)fn()
       pending=[]
     }).catch(()=>{
@@ -73,6 +70,33 @@ export function mixer(files,prefs,night=false){
       loading=null
       document.querySelector('#soundOpen span').textContent='Audio unavailable'
     })
+    loadSoundtrack()
+  }
+
+  // Decode only the active market. Keep effects available during a switch,
+  // and ignore an earlier decode that finishes after the player leaves.
+  const decoding=new Map()
+  let requested=main,generation=0
+  function decode(name){
+    if(!decoding.has(name)){
+      const task=ctx.decodeAudioData(binaryAsset(files[name]).buffer)
+      decoding.set(name,task.finally(()=>decoding.delete(name)))
+    }
+    return decoding.get(name)
+  }
+  async function loadSoundtrack(){
+    const version=++generation
+    const tracks=night?['LanternRun','StarSprint','NightMarket']:['Applebell','FinalDash']
+    for(const name of Object.keys(buffers))if(name!=='Calls')delete buffers[name]
+    try{
+      const decoded=await Promise.all(tracks.map(decode))
+      if(version!==generation)return
+      tracks.forEach((name,i)=>buffers[name]=decoded[i])
+      music(requested)
+      if(night)ambience=start('NightMarket','ambience',.36,0,1,0,true)
+    }catch{
+      if(version===generation)document.querySelector('#soundOpen span').textContent='Music unavailable'
+    }
   }
   function stop(node,fade=.033){
     if(!node)return
@@ -138,7 +162,8 @@ export function mixer(files,prefs,night=false){
     g.setTargetAtTime(1,now+delay+duration,.15)
   }
   function music(name){
-    if(!ready || theme?.name===name)return
+    requested=name
+    if(!buffers[name] || theme?.name===name)return
     stop(theme,night ? .48 : .21)
     theme=start(name,'music',0,0,1,0,name===main)
     theme.name=name
@@ -175,10 +200,12 @@ export function mixer(files,prefs,night=false){
     if(night===value)return
     night=value
     main=night?'LanternRun':'Applebell'
-    if(!ready)return
+    requested=main
+    if(!ctx)return
     stop(ambience,.25)
-    ambience=night?start('NightMarket','ambience',.36,0,1,0,true):null
-    music(main)
+    stop(theme,.25)
+    theme=ambience=null
+    loadSoundtrack()
   }
   return {setMarket,play,voice:call,loop,volume,unlock,pause,reset,end,rush:()=>music(night?'StarSprint':'FinalDash')}
 }

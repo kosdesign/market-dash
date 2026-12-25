@@ -1,7 +1,7 @@
 import {marketPicker,introTitle} from './online/markets.js'
 import {moonMarket} from '../moonberry/view.js'
 import {products} from '../moonberry/rules.js'
-import { pixelBudget } from './online/performance.js'
+import { binaryAsset, pixelBudget } from './online/performance.js'
 import { podium } from './online/podium.js'
 import { social } from './online/social.js'
 import { storefront } from './online/storefront.js'
@@ -31,7 +31,7 @@ const GOODS=[...(night?products:originalGoods)]
 const $ = s => document.querySelector(s)
 const view = $('#world'), dash = $('#dash')
 async function load(data) {
-  const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0))
+  const bytes = binaryAsset(data)
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   return new GLTFLoader().parseAsync(await new Response(stream).arrayBuffer(), '')
 }
@@ -42,7 +42,7 @@ async function openShop() {
   const film=cameraFeel(view,$('#hud'),$('#cameraMotion'),matchMedia('(prefers-reduced-motion: reduce)'))
   const renderer = new T.WebGLRenderer({alpha:true, antialias:true})
   const scene=new T.Scene()
-  const budget=pixelBudget()
+  const budget=pixelBudget(matchMedia('(pointer: coarse)').matches)
   // Portrait renders have their own fixed size, independent of screen DPR.
   renderer.toneMapping = T.NeutralToneMapping
   view.append(renderer.domElement)
@@ -134,7 +134,18 @@ async function openShop() {
     if (!night && (!scale || goods.length!==12 || pads.length!==3)) throw Error('Unexpected Applebell scene')
     const motion=marketMotion(scene,marketClips,goods,scale,festival)
     if(!night)shadow(scene,14.26,10.87,7.62,7.44,.251)
-    for(const {obj} of goods)shadow(obj,.11,.07,1.95,1.77,-.003)
+    // Shelf anchors never move. Draw all their contact shadows in one pass.
+    const shades=new T.InstancedMesh(shadowPlane,shadowMat,goods.length)
+    const stamp=new T.Object3D()
+    stamp.rotation.x=-Math.PI/2
+    stamp.scale.set(1.95,1.77,1)
+    goods.forEach(({obj},i)=>{
+      stamp.position.set(.11,-.003,.07)
+      stamp.updateMatrix()
+      obj.updateMatrix()
+      shades.setMatrixAt(i,stamp.matrix.premultiply(obj.matrix))
+    })
+    scene.add(shades)
     const templates=GOODS.map((_,i)=>{
       const copy=goods.find(g=>g.type===i).item.clone()
       copy.position.set(0,0,0)

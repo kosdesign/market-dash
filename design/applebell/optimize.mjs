@@ -21,7 +21,7 @@ export function gameModel(glb){
   let before=0,after=0,label
   for(const p of primitives){
     const ix=doc.accessors[p.indices],pos=doc.accessors[p.attributes.POSITION]
-    if(!ix || p.targets || (p.mode??4)!==4 || ix.count<30000)continue
+    if(!ix || p.targets || (p.mode??4)!==4 || ix.count<6000)continue
     const attrs=Object.values(p.attributes)
     if(![p.indices,...attrs].every(unique)||pos.componentType!==5126||ix.componentType!==5123)continue
     const indices=views[ix.bufferView],positions=views[pos.bufferView]
@@ -49,7 +49,7 @@ export function gameModel(glb){
     const [reduced]=MeshoptSimplifier.simplify(
       Uint32Array.from(rest),
       new Float32Array(positions.buffer,positions.byteOffset,pos.count*3),3,
-      Math.floor(rest.length*.46/3)*3,.0015,['LockBorder'])
+      Math.floor(rest.length*.42/3)*3,.002,['LockBorder'])
     const simple=new Uint32Array(reduced.length+keep.length)
     simple.set(reduced)
     simple.set(keep,reduced.length)

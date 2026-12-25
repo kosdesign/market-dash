@@ -224,18 +224,30 @@ function collide(r,a,b) {
   if(hardA || hardB)a.dash=b.dash=0
 }
 
+// Applebell has one carrot and one donut stand. Scale their queues with
+// the roster. Use the starting roster so disconnects cannot change timing.
+export function restockTicks(r,type){
+  const extra=r.players.length-4
+  if(extra<=0 || r.moonberry)return 3*HZ
+  let stands=0
+  for(const shelf of r.goods)if(shelf.type===type)stands++
+  return 3*HZ-extra*Math.max(0,3-stands)*Math.round(.4*HZ)
+}
+
 function shop(r,p) {
   if(locked(p))return
   p.lane=laneAt(r,p)
   if(p.hit>13){p.parked=0;return}
-  for(const g of [...r.drops,...r.goods]){
+  // Preserve spill priority without copying all shelf entries per driver.
+  for(let i=0;i<r.drops.length+r.goods.length;i++){
+    const g=i<r.drops.length?r.drops[i]:r.goods[i-r.drops.length]
     if(g.ready>r.tick || distance(p,g)>.98)continue
     if(g.owner!==undefined && g.owner!==p.id && r.tick<g.unlock)continue
     const slot=p.order.find(s=>s.type===g.type && s.state==='need')
     if(!slot)continue
     slot.state='cart'
-    if(g.owner===undefined)g.ready=r.tick+3*HZ
-    else r.drops.splice(r.drops.indexOf(g),1)
+    if(g.owner===undefined)g.ready=r.tick+restockTicks(r,g.type)
+    else r.drops.splice(i--,1)
     r.events.push({kind:'pickup',p,slot,source:g})
     if(p.bot){p.bot.think=0;p.bot.wait=9+p.bot.seat*3}
   }
@@ -258,12 +270,18 @@ export function tick(r,input=stop,drivers=null) {
   if(r.finished)return
   r.tick++
   if(r.moonberry)r.vendor=traffic(r.tick,HZ)
-  r.drops=r.drops.filter(g=>g.end>r.tick)
+  if(r.drops.length)r.drops=r.drops.filter(g=>g.end>r.tick)
   startPowers(r)
-  const commands=r.players.map(p=>locked(p)||p.out?stop:drivers?drivers[p.id]:p.id===r.human ? input : p.bot ? pilot(r,p) : stop)
+  const commands=drivers || r.players.map(p=>locked(p)||p.out?stop:p.id===r.human ? input : p.bot ? pilot(r,p) : stop)
   for(const p of r.players)if(!p.out)drive(r,p,commands[p.id])
-  for(const [i,p] of r.players.entries())
-    for(const q of r.players.slice(i+1))if(!p.out && !q.out)collide(r,p,q)
+  for(let i=0;i<r.players.length;i++){
+    const p=r.players[i]
+    if(p.out)continue
+    for(let j=i+1;j<r.players.length;j++){
+      const q=r.players[j]
+      if(!q.out)collide(r,p,q)
+    }
+  }
   resolvePowers(r)
   // Rotate priority when multiple shoppers reach one item on the same tick.
   for(let i=0;i<r.players.length;i++){

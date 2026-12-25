@@ -127,7 +127,11 @@ export function moonMarket(scene,goods,checkout){
   const puff=new T.SphereGeometry(1,8,6)
   const motes=goods.map(g=>mesh(g.anchor,geometry,gold,0,0,0))
   const clouds=goods.filter(g=>g.type===1).flatMap(g=>[0,1,2].map(()=>mesh(g.anchor,puff,steam,0,0,0)))
-  const flies=Array.from({length:16},()=>mesh(scene,geometry,gold,0,0,0))
+  const flies=new T.InstancedMesh(geometry,gold,16)
+  const sparkle=new T.Object3D()
+  flies.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  flies.frustumCulled=false
+  scene.add(flies)
   let time=0
   function step(dt,behind,lane,held,race){
     time+=dt
@@ -152,18 +156,27 @@ export function moonMarket(scene,goods,checkout){
       item.rotation.y=.2*sin(2*t+i)
       const m=motes[i]
       m.position.set(.58*cos(3*t+i),1.14+.31*sin(3*t+i),.46*sin(3*t+i))
-      m.scale.setScalar(.125*Math.max(0,sin(3*t+i))**3)
+      const size=.125*Math.max(0,sin(3*t+i))**3
+      m.visible=size>=.008
+      m.scale.setScalar(size)
     })
     clouds.forEach((o,i)=>{
       const u=(time*.88+i*.37)%1
       o.position.set(.11*sin(7*u),1.28+u*.75+.15*sin(3*t+(3+Math.floor(i/3))*.72),0)
       o.scale.setScalar(.099*sin(PI*u))
     })
-    flies.forEach((o,i)=>{
+    let visible=0
+    for(let i=0;i<16;i++){
       const a=i*2.4+.24*sin(t+i)
-      o.position.set(14+2.17*cos(a),1.67+.48*cos(3*t+i),10.73+2.17*sin(a))
-      o.scale.setScalar(.068*(.5+.5*cos(3*t+i)))
-    })
+      const radius=.068*(.5+.5*cos(3*t+i))
+      if(radius<.008)continue
+      sparkle.position.set(14+2.17*cos(a),1.67+.48*cos(3*t+i),10.73+2.17*sin(a))
+      sparkle.scale.setScalar(radius)
+      sparkle.updateMatrix()
+      flies.setMatrixAt(visible++,sparkle.matrix)
+    }
+    flies.count=visible
+    flies.instanceMatrix.needsUpdate=true
     clerks.forEach((c,i)=>{
       c.age+=dt
       c.clerk.position.y=c.y+.05*sin(4*t+i)+.46*sin(PI*Math.min(1,c.age/.5))
